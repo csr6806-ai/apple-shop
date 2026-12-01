@@ -23,7 +23,7 @@ export default function CompareBar() {
   const products = getProducts();
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-45 border-t border-border bg-white/95 px-4 py-3 shadow-lg backdrop-blur safe-pb">
+    <div className="fixed inset-x-0 bottom-0 z-[45] border-t border-border bg-white/95 px-4 py-3 shadow-lg backdrop-blur safe-pb">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3">
         <p className="text-xs font-semibold text-foreground">
           상품 비교 ({products.length}/2)
@@ -73,6 +73,12 @@ export default function CompareBar() {
           </div>
         )}
         <div className="flex gap-2">
+          <Link
+            href="/compare"
+            className="inline-flex h-9 items-center rounded-lg bg-deep-red px-3 text-xs font-semibold text-white"
+          >
+            비교표 보기
+          </Link>
           {products.map((p) => (
             <Link
               key={p.id}

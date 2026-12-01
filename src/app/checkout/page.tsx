@@ -1411,6 +1411,19 @@ function CheckoutPageInner() {
                   )}
                   <p className="text-xs text-muted">{giftMessage.length}/80</p>
                 </div>
+                <div className="mt-4 rounded-xl border border-dashed border-forest-green/50 bg-cream/80 p-4">
+                  <p className="text-[11px] font-semibold tracking-wide text-forest-green">
+                    카드 미리보기
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-foreground">
+                    {giftMessage.trim()
+                      ? `“${giftMessage.trim()}”`
+                      : "메시지를 입력하면 여기에 미리 보입니다."}
+                  </p>
+                  <p className="mt-2 text-[11px] text-muted">
+                    가격표·영수증은 동봉하지 않습니다.
+                  </p>
+                </div>
               </section>
             )}
 

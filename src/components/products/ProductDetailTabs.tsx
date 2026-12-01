@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Product } from "@/types";
 import ProductReviews from "@/components/products/ProductReviews";
 
@@ -12,11 +12,26 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "shipping", label: "배송·보관" },
 ];
 
+function isTabId(value: string): value is TabId {
+  return TABS.some((t) => t.id === value);
+}
+
 export default function ProductDetailTabs({ product }: { product: Product }) {
   const [tab, setTab] = useState<TabId>("detail");
 
+  useEffect(() => {
+    const fromHash = window.location.hash.replace(/^#/, "");
+    if (isTabId(fromHash)) setTab(fromHash);
+  }, []);
+
+  const selectTab = (id: TabId) => {
+    setTab(id);
+    const url = `${window.location.pathname}${window.location.search}#${id}`;
+    window.history.replaceState(null, "", url);
+  };
+
   return (
-    <section className="mt-14 border-t border-border pt-10">
+    <section id="product-tabs" className="mt-14 scroll-mt-24 border-t border-border pt-10">
       <div
         role="tablist"
         aria-label="상품 정보"
@@ -32,7 +47,7 @@ export default function ProductDetailTabs({ product }: { product: Product }) {
               aria-selected={selected}
               id={`pdp-tab-${item.id}`}
               aria-controls={`pdp-panel-${item.id}`}
-              onClick={() => setTab(item.id)}
+              onClick={() => selectTab(item.id)}
               className={`shrink-0 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
                 selected
                   ? "border-deep-red text-deep-red"

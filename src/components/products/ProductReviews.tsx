@@ -71,6 +71,7 @@ export default function ProductReviews({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [starFilter, setStarFilter] = useState<"all" | "5" | "4plus">("all");
+  const [sort, setSort] = useState<"newest" | "rating">("newest");
 
   useEffect(() => {
     if (profile?.name) setAuthor(profile.name);
@@ -135,10 +136,19 @@ export default function ProductReviews({
   }, [reviews]);
 
   const visibleReviews = useMemo(() => {
-    if (starFilter === "5") return reviews.filter((r) => r.rating === 5);
-    if (starFilter === "4plus") return reviews.filter((r) => r.rating >= 4);
-    return reviews;
-  }, [reviews, starFilter]);
+    let list =
+      starFilter === "5"
+        ? reviews.filter((r) => r.rating === 5)
+        : starFilter === "4plus"
+          ? reviews.filter((r) => r.rating >= 4)
+          : [...reviews];
+    if (sort === "rating") {
+      list = [...list].sort((a, b) => b.rating - a.rating || b.date.localeCompare(a.date));
+    } else {
+      list = [...list].sort((a, b) => b.date.localeCompare(a.date));
+    }
+    return list;
+  }, [reviews, starFilter, sort]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -198,7 +208,7 @@ export default function ProductReviews({
             <span>· {reviews.length}개</span>
           </div>
           {reviews.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               {(
                 [
                   ["all", "전체"],
@@ -220,6 +230,19 @@ export default function ProductReviews({
                   {label}
                 </button>
               ))}
+              <label className="ml-1 inline-flex items-center gap-1.5 text-xs text-muted">
+                정렬
+                <select
+                  value={sort}
+                  onChange={(e) =>
+                    setSort(e.target.value as "newest" | "rating")
+                  }
+                  className="h-8 rounded-lg border border-border bg-white px-2 text-xs font-semibold text-foreground"
+                >
+                  <option value="newest">최신순</option>
+                  <option value="rating">별점 높은순</option>
+                </select>
+              </label>
             </div>
           )}
         </div>

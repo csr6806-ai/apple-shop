@@ -45,8 +45,34 @@ export default async function ProductDetailPage({ params }: PageProps) {
     .filter((p) => p.id !== product.id && p.category === product.category)
     .slice(0, 4);
 
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+    "https://apple-shop.local";
+  const productLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.shortDescription,
+    image: product.image.startsWith("http")
+      ? product.image
+      : `${siteUrl}${product.image}`,
+    brand: { "@type": "Brand", name: BRAND.name },
+    category: product.category,
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "KRW",
+      price: product.price,
+      availability: "https://schema.org/InStock",
+      url: `${siteUrl}/products/${product.id}`,
+    },
+  };
+
   return (
     <div className="bg-cream">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productLd) }}
+      />
       <ProductViewTracker productId={product.id} />
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="flex flex-wrap items-center justify-between gap-3">

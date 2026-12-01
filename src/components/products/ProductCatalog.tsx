@@ -107,6 +107,10 @@ function ProductCatalogInner({
           <h2 className="mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {heading}
           </h2>
+          <p className="mt-2 text-xs text-muted">
+            관심 상품은 카드의 「비교하기」로 최대 2개까지 나란히 비교할 수
+            있습니다.
+          </p>
         </div>
         <p className="text-sm text-muted" aria-live="polite">
           {filtered.length}개 상품

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import CartAddPanel from "@/components/cart/CartAddPanel";
+import CartSwipeRow from "@/components/cart/CartSwipeRow";
 import {
   FREE_SHIPPING_THRESHOLD,
   formatPrice,
@@ -347,8 +348,15 @@ export default function CartDrawer() {
             <ul className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
               {items.map((item) => {
                 const checked = selectedIds.includes(item.product.id);
+                const deleteItem = () => {
+                  const snapshot = [item];
+                  removeItem(item.product.id);
+                  toastUndo(snapshot, "상품을 삭제했습니다");
+                };
                 return (
-                  <li key={item.product.id} className="flex gap-3">
+                  <li key={item.product.id}>
+                    <CartSwipeRow onDelete={deleteItem}>
+                      <div className="flex gap-3 bg-white py-0.5">
                     <label className="mt-6 shrink-0">
                       <input
                         type="checkbox"
@@ -375,11 +383,7 @@ export default function CartDrawer() {
                         <button
                           type="button"
                           aria-label="상품 삭제"
-                          onClick={() => {
-                            const snapshot = [item];
-                            removeItem(item.product.id);
-                            toastUndo(snapshot, "상품을 삭제했습니다");
-                          }}
+                          onClick={deleteItem}
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-warm-beige hover:text-foreground"
                         >
                           <X className="h-4 w-4" />
@@ -461,6 +465,8 @@ export default function CartDrawer() {
                         </button>
                       </div>
                     </div>
+                      </div>
+                    </CartSwipeRow>
                   </li>
                 );
               })}

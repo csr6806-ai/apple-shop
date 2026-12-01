@@ -1105,8 +1105,14 @@ export default function AdminPage() {
               <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <h2 className="text-base font-bold text-foreground">
                   FAQ 목록
-                  <span className="ml-2 text-xs font-medium text-muted">
+                  <span
+                    className="ml-2 text-xs font-medium text-muted"
+                    aria-live="polite"
+                  >
                     {filteredFaqs.length}/{faqs.length}건
+                    {faqQuery.trim() || faqCategoryFilter !== "all"
+                      ? " · 필터 적용"
+                      : ""}
                   </span>
                 </h2>
                 <div className="flex flex-col gap-2 sm:flex-row">

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useCompareStore } from "@/store/compareStore";
 
 export default function CartResumeBanner() {
   const pathname = usePathname();
@@ -12,6 +13,7 @@ export default function CartResumeBanner() {
   const items = useCartStore((s) => s.items);
   const isOpen = useCartStore((s) => s.isOpen);
   const openCart = useCartStore((s) => s.openCart);
+  const compareCount = useCompareStore((s) => s.ids.length);
   const subtotal = useCartStore((s) =>
     s.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
   );
@@ -31,9 +33,15 @@ export default function CartResumeBanner() {
   if (!mounted || isOpen || items.length === 0 || hideOn) return null;
 
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  const liftForCompare =
+    compareCount > 0
+      ? "bottom-[max(5.5rem,calc(var(--safe-bottom)+5rem))] lg:bottom-24"
+      : "bottom-[max(1rem,var(--safe-bottom))] lg:bottom-6";
 
   return (
-    <div className="fixed inset-x-0 bottom-[max(1rem,var(--safe-bottom))] z-40 flex justify-center px-4 pointer-events-none lg:bottom-6">
+    <div
+      className={`fixed inset-x-0 z-40 flex justify-center px-4 pointer-events-none ${liftForCompare}`}
+    >
       <button
         type="button"
         onClick={openCart}
