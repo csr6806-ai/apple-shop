@@ -34,6 +34,10 @@ import {
   SHIPPING_FEE,
 } from "@/data/products";
 import {
+  CHECKOUT_TEST_DEFAULTS,
+  checkoutDefaultForm,
+} from "@/data/checkout-defaults";
+import {
   BANK_ACCOUNT,
   CARD_INSTALLMENTS,
   CASH_RECEIPT_HINT,
@@ -70,7 +74,7 @@ const deliveryOptions = [
   "직접 입력",
 ];
 
-const CHECKOUT_DRAFT_KEY = "apple-shop-checkout-draft-v1";
+const CHECKOUT_DRAFT_KEY = "apple-shop-checkout-draft-v2";
 const CHECKOUT_STEPS = [
   { id: "orderer", label: "주문자" },
   { id: "shipping", label: "배송지" },
@@ -78,17 +82,7 @@ const CHECKOUT_STEPS = [
   { id: "confirm", label: "확인" },
 ] as const;
 
-const initialForm: CheckoutFormData = {
-  ordererName: "",
-  ordererPhone: "",
-  recipientName: "",
-  recipientPhone: "",
-  zipCode: "",
-  address: "",
-  addressDetail: "",
-  deliveryRequest: deliveryOptions[0],
-  paymentMethod: "naverpay",
-};
+const initialForm: CheckoutFormData = { ...checkoutDefaultForm };
 
 type RecentAddress = {
   key: string;
@@ -152,17 +146,31 @@ function CheckoutPageInner() {
   const [form, setForm] = useState<CheckoutFormData>(initialForm);
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [customRequest, setCustomRequest] = useState("");
-  const [sameAsOrderer, setSameAsOrderer] = useState(false);
+  const [sameAsOrderer, setSameAsOrderer] = useState(
+    CHECKOUT_TEST_DEFAULTS.sameAsOrderer,
+  );
   const [giftMode, setGiftMode] = useState(false);
-  const [giftMessage, setGiftMessage] = useState("");
+  const [giftMessage, setGiftMessage] = useState(
+    CHECKOUT_TEST_DEFAULTS.giftMessage,
+  );
   const [giftMessageError, setGiftMessageError] = useState("");
-  const [addressFromSearch, setAddressFromSearch] = useState(false);
+  const [addressFromSearch, setAddressFromSearch] = useState(
+    CHECKOUT_TEST_DEFAULTS.addressFromSearch,
+  );
   const [addressModalOpen, setAddressModalOpen] = useState(false);
-  const [depositorName, setDepositorName] = useState("");
-  const [cardInstallment, setCardInstallment] = useState("0");
-  const [agreePrivacy, setAgreePrivacy] = useState(false);
-  const [agreePurchase, setAgreePurchase] = useState(false);
-  const [agreeAll, setAgreeAll] = useState(false);
+  const [depositorName, setDepositorName] = useState(
+    CHECKOUT_TEST_DEFAULTS.depositorName,
+  );
+  const [cardInstallment, setCardInstallment] = useState(
+    CHECKOUT_TEST_DEFAULTS.cardInstallment,
+  );
+  const [agreePrivacy, setAgreePrivacy] = useState(
+    CHECKOUT_TEST_DEFAULTS.agreePrivacy,
+  );
+  const [agreePurchase, setAgreePurchase] = useState(
+    CHECKOUT_TEST_DEFAULTS.agreePurchase,
+  );
+  const [agreeAll, setAgreeAll] = useState(CHECKOUT_TEST_DEFAULTS.agreeAll);
   const [legalOpen, setLegalOpen] = useState<LegalDocId | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -209,32 +217,51 @@ function CheckoutPageInner() {
         const paymentMethod = (
           rawMethod && isSelectablePaymentMethod(rawMethod)
             ? rawMethod
-            : "naverpay"
+            : CHECKOUT_TEST_DEFAULTS.paymentMethod
         ) as PaymentMethod;
-        setForm((prev) => ({
-          ...prev,
-          ...draft.form,
-          paymentMethod,
-        }));
+        setForm((prev) => {
+          const merged = { ...prev, ...draft.form, paymentMethod };
+          const fill = <K extends keyof CheckoutFormData>(key: K) => {
+            const value = merged[key];
+            if (typeof value === "string" && value.trim()) return value;
+            return checkoutDefaultForm[key];
+          };
+          return {
+            ordererName: fill("ordererName"),
+            ordererPhone: fill("ordererPhone"),
+            recipientName: fill("recipientName"),
+            recipientPhone: fill("recipientPhone"),
+            zipCode: fill("zipCode"),
+            address: fill("address"),
+            addressDetail: fill("addressDetail"),
+            deliveryRequest: fill("deliveryRequest"),
+            paymentMethod,
+          };
+        });
       }
       if (typeof draft.customRequest === "string") {
         setCustomRequest(draft.customRequest);
       }
       if (typeof draft.giftMode === "boolean") setGiftMode(draft.giftMode);
-      if (typeof draft.giftMessage === "string") {
+      if (typeof draft.giftMessage === "string" && draft.giftMessage.trim()) {
         setGiftMessage(draft.giftMessage);
       }
       if (typeof draft.couponInput === "string") {
         setCouponInput(draft.couponInput);
       }
-      if (typeof draft.cardInstallment === "string") {
+      if (typeof draft.cardInstallment === "string" && draft.cardInstallment) {
         setCardInstallment(draft.cardInstallment);
       }
-      if (typeof draft.depositorName === "string") {
+      if (typeof draft.depositorName === "string" && draft.depositorName.trim()) {
         setDepositorName(draft.depositorName);
+      } else {
+        setDepositorName(CHECKOUT_TEST_DEFAULTS.depositorName);
       }
-      if (draft.addressFromSearch) setAddressFromSearch(true);
-      setDraftNotice("이전에 작성하던 주문서를 불러왔습니다.");
+      setAddressFromSearch(
+        Boolean(draft.addressFromSearch) ||
+          CHECKOUT_TEST_DEFAULTS.addressFromSearch,
+      );
+      setDraftNotice("이전에 작성하던 주문서를 불러왔습니다. (빈 항목은 테스트 기본값 유지)");
     } catch {
       /* ignore */
     }
@@ -935,6 +962,13 @@ function CheckoutPageInner() {
             ? ` (선택 ${items.length}개 상품 · 나머지는 장바구니에 유지)`
             : ""}
         </p>
+        <div className="mt-4 rounded-xl border border-forest-green/30 bg-forest-green/5 px-4 py-3 text-xs leading-relaxed text-foreground sm:text-sm">
+          결제 테스트용 기본값이 적용되어 있습니다. 주문자·배송지·약관 동의가 미리
+          채워져 있으니 결제 수단만 확인하고 바로 결제할 수 있습니다. (
+          {CHECKOUT_TEST_DEFAULTS.ordererName} ·{" "}
+          {CHECKOUT_TEST_DEFAULTS.ordererPhone} ·{" "}
+          {CHECKOUT_TEST_DEFAULTS.addressDetail})
+        </div>
 
         <ol className="mt-5 grid grid-cols-4 gap-2">
           {CHECKOUT_STEPS.map((step, index) => {
