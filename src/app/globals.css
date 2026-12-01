@@ -176,6 +176,31 @@ a,
   animation: sheet-up 0.3s ease-out both;
 }
 
+:focus-visible {
+  outline: 2px solid var(--forest-green);
+  outline-offset: 2px;
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--warm-beige) 25%,
+    #ebe6dc 50%,
+    var(--warm-beige) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shine 1.2s ease-in-out infinite;
+}
+
+@keyframes skeleton-shine {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -186,7 +211,12 @@ a,
   .animate-fade-up-delay-2,
   .animate-drawer-in,
   .animate-overlay-in,
-  .animate-sheet-up {
+  .animate-sheet-up,
+  .skeleton {
     animation: none;
+  }
+
+  .group:hover .group-hover\:scale-105 {
+    transform: none;
   }
 }

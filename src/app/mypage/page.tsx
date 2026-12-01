@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Heart, Package, Search, ShoppingBag } from "lucide-react";
 import TrackingStepper from "@/components/order/TrackingStepper";
 import { formatPrice } from "@/data/products";
 import { paymentLabels } from "@/data/payments";
@@ -10,9 +11,16 @@ import { useAuth } from "@/contexts/AuthContext";
 import { formatPhoneInput } from "@/lib/checkout-validation";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useCartStore } from "@/store/cartStore";
-import type { OrderRow } from "@/types";
+import type { OrderRow, OrderStatus } from "@/types";
 
-type Tab = "orders" | "profile" | "password";
+type Tab = "orders" | "profile" | "password" | "addresses";
+const ORDER_STATUSES: Array<OrderStatus | "all"> = [
+  "all",
+  "입금대기",
+  "결제완료",
+  "배송중",
+  "배송완료",
+];
 
 export default function MyPage() {
   const router = useRouter();
@@ -31,6 +39,8 @@ export default function MyPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState("");
+  const [orderQuery, setOrderQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [reorderMsg, setReorderMsg] = useState<{
@@ -152,6 +162,65 @@ export default function MyPage() {
   const isSocial =
     profile.provider === "kakao" || profile.provider === "naver";
 
+  const filteredOrders = useMemo(() => {
+    const q = orderQuery.trim().toLowerCase();
+    return orders.filter((order) => {
+      if (statusFilter !== "all" && order.status !== statusFilter) return false;
+      if (!q) return true;
+      const hay = [
+        order.order_number,
+        order.recipient_name,
+        order.tracking_number ?? "",
+        ...order.items.map((i) => i.name),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [orders, orderQuery, statusFilter]);
+
+  const stats = useMemo(() => {
+    const totalSpent = orders.reduce((sum, o) => sum + o.total_amount, 0);
+    const shipping = orders.filter(
+      (o) => o.status === "배송중" || o.status === "결제완료",
+    ).length;
+    const done = orders.filter((o) => o.status === "배송완료").length;
+    return { totalSpent, shipping, done, count: orders.length };
+  }, [orders]);
+
+  const savedAddresses = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        recipientName: string;
+        recipientPhone: string;
+        zipCode: string;
+        address: string;
+        addressDetail: string;
+        count: number;
+      }
+    >();
+    for (const order of orders) {
+      const key = `${order.zip_code}|${order.address}|${order.recipient_name}`;
+      const prev = map.get(key);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        map.set(key, {
+          key,
+          recipientName: order.recipient_name,
+          recipientPhone: order.recipient_phone,
+          zipCode: order.zip_code,
+          address: order.address,
+          addressDetail: order.address_detail || "",
+          count: 1,
+        });
+      }
+    }
+    return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+  }, [orders]);
+
   return (
     <div className="bg-cream px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-3xl">
@@ -165,6 +234,7 @@ export default function MyPage() {
             </h1>
             <p className="mt-1 text-sm text-muted">
               {profile.loginId} · {profile.email || "이메일 없음"}
+              {isSocial ? ` · ${profile.provider}` : ""}
             </p>
           </div>
           <button
@@ -176,10 +246,59 @@ export default function MyPage() {
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-3">
+          <div className="border border-border bg-white p-3 text-center">
+            <p className="text-[11px] text-muted">총 주문</p>
+            <p className="mt-1 text-lg font-bold text-foreground">
+              {stats.count}건
+            </p>
+          </div>
+          <div className="border border-border bg-white p-3 text-center">
+            <p className="text-[11px] text-muted">진행중</p>
+            <p className="mt-1 text-lg font-bold text-forest-green">
+              {stats.shipping}건
+            </p>
+          </div>
+          <div className="border border-border bg-white p-3 text-center">
+            <p className="text-[11px] text-muted">누적 구매</p>
+            <p className="mt-1 text-sm font-bold text-deep-red sm:text-base">
+              {formatPrice(stats.totalSpent)}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link
+            href="/wishlist"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold"
+          >
+            <Heart className="h-3.5 w-3.5" /> 찜 목록
+          </Link>
+          <Link
+            href="/order-track"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold"
+          >
+            <Package className="h-3.5 w-3.5" /> 주문조회
+          </Link>
+          <Link
+            href="/products"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold"
+          >
+            <ShoppingBag className="h-3.5 w-3.5" /> 쇼핑하기
+          </Link>
+          <Link
+            href="/support"
+            className="inline-flex h-10 items-center rounded-lg border border-border bg-white px-3 text-xs font-semibold"
+          >
+            고객센터
+          </Link>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(
             [
               ["orders", "주문내역"],
+              ["addresses", "배송지"],
               ["profile", "정보수정"],
               ["password", "비밀번호"],
             ] as const
@@ -218,7 +337,36 @@ export default function MyPage() {
         {tab === "orders" && (
           <div className="mt-4 border border-border bg-white">
             <div className="border-b border-border px-4 py-3">
-              <h2 className="font-bold text-foreground">주문 내역</h2>
+              <h2 className="font-bold text-foreground">
+                주문 내역
+                <span className="ml-2 text-xs font-medium text-muted">
+                  {filteredOrders.length}/{orders.length}건
+                </span>
+              </h2>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <label className="relative block flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                  <input
+                    value={orderQuery}
+                    onChange={(e) => setOrderQuery(e.target.value)}
+                    placeholder="주문번호·상품·수령인 검색"
+                    className="h-10 w-full rounded-lg border border-border bg-cream pl-9 pr-3 text-sm outline-none focus:border-forest-green"
+                  />
+                </label>
+                <select
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value as OrderStatus | "all")
+                  }
+                  className="h-10 rounded-lg border border-border bg-white px-3 text-sm"
+                >
+                  {ORDER_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s === "all" ? "전체 상태" : s}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             {ordersError && (
               <p className="px-4 py-3 text-sm text-deep-red">{ordersError}</p>
@@ -237,9 +385,13 @@ export default function MyPage() {
                   사과 보러가기
                 </Link>
               </div>
+            ) : filteredOrders.length === 0 ? (
+              <p className="px-4 py-10 text-center text-sm text-muted">
+                조건에 맞는 주문이 없습니다.
+              </p>
             ) : (
               <ul className="divide-y divide-border">
-                {orders.map((order) => (
+                {filteredOrders.map((order) => (
                   <li key={order.id} className="px-4 py-4">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -328,6 +480,66 @@ export default function MyPage() {
                         {reorderMsg.text}
                       </p>
                     )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {tab === "addresses" && (
+          <div className="mt-4 border border-border bg-white">
+            <div className="border-b border-border px-4 py-3">
+              <h2 className="font-bold text-foreground">자주 쓰는 배송지</h2>
+              <p className="mt-1 text-xs text-muted">
+                최근 주문에서 자동으로 모은 주소입니다. 재주문 시 바로 쓸 수
+                있어요.
+              </p>
+            </div>
+            {savedAddresses.length === 0 ? (
+              <p className="px-4 py-10 text-center text-sm text-muted">
+                아직 저장된 배송지가 없습니다. 주문 후 여기에 표시됩니다.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {savedAddresses.map((addr) => (
+                  <li
+                    key={addr.key}
+                    className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-foreground">
+                        {addr.recipientName}
+                        <span className="ml-2 text-xs font-medium text-muted">
+                          {addr.count}회 사용
+                        </span>
+                      </p>
+                      <p className="mt-1 text-xs text-muted">
+                        {addr.recipientPhone}
+                      </p>
+                      <p className="mt-1 text-sm text-foreground">
+                        [{addr.zipCode}] {addr.address} {addr.addressDetail}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddressDraft({
+                          ordererName: profile.name,
+                          ordererPhone: profile.phone,
+                          recipientName: addr.recipientName,
+                          recipientPhone: addr.recipientPhone,
+                          zipCode: addr.zipCode,
+                          address: addr.address,
+                          addressDetail: addr.addressDetail,
+                        });
+                        setMessage("배송지 초안을 저장했습니다. 주문서로 이동하세요.");
+                        router.push("/checkout");
+                      }}
+                      className="h-10 shrink-0 rounded-lg bg-forest-green px-3 text-xs font-semibold text-white"
+                    >
+                      이 주소로 주문
+                    </button>
                   </li>
                 ))}
               </ul>

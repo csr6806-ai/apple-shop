@@ -44,6 +44,7 @@ interface AuthContextValue {
     currentPassword: string,
     nextPassword: string,
   ) => Promise<{ ok: boolean; message?: string }>;
+  resetPassword: (email: string) => Promise<{ ok: boolean; message?: string }>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -151,7 +152,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password,
     });
     if (error) {
-      return { ok: false, message: error.message || "로그인에 실패했습니다." };
+      const msg = error.message || "";
+      if (/invalid login credentials/i.test(msg)) {
+        return {
+          ok: false,
+          message: "아이디 또는 비밀번호가 올바르지 않습니다.",
+        };
+      }
+      if (/email not confirmed/i.test(msg)) {
+        return {
+          ok: false,
+          message: "이메일 인증이 필요합니다. 메일함을 확인해 주세요.",
+        };
+      }
+      return { ok: false, message: msg || "로그인에 실패했습니다." };
     }
     return { ok: true };
   }, []);
@@ -172,6 +186,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const email = input.email.trim().toLowerCase();
       const loginId = input.loginId.trim().toLowerCase();
 
+      const { data: existingId } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("login_id", loginId)
+        .maybeSingle();
+      if (existingId) {
+        return { ok: false, message: "이미 사용 중인 아이디입니다." };
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password: input.password,
@@ -184,7 +207,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           },
         },
       });
-      if (error) return { ok: false, message: error.message };
+      if (error) {
+        const msg = error.message || "";
+        if (/already registered|already been registered/i.test(msg)) {
+          return { ok: false, message: "이미 가입된 이메일입니다. 로그인해 주세요." };
+        }
+        if (/password/i.test(msg) && /weak|least|characters/i.test(msg)) {
+          return { ok: false, message: "비밀번호는 6자 이상으로 입력해 주세요." };
+        }
+        return { ok: false, message: msg };
+      }
 
       if (data.user) {
         const { error: profileError } = await supabase.from("profiles").upsert({
@@ -320,6 +352,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user],
   );
 
+  const resetPassword = useCallback(async (email: string) => {
+    if (!isSupabaseConfigured()) {
+      return { ok: false, message: DB_REQUIRED };
+    }
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed.includes("@")) {
+      return { ok: false, message: "가입 시 사용한 이메일을 입력해 주세요." };
+    }
+    const redirectTo =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/login?reset=1`
+        : undefined;
+    const { error } = await getSupabase().auth.resetPasswordForEmail(trimmed, {
+      redirectTo,
+    });
+    if (error) return { ok: false, message: error.message };
+    return {
+      ok: true,
+      message: "비밀번호 재설정 메일을 보냈습니다. 메일함을 확인해 주세요.",
+    };
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       loading,
@@ -333,6 +387,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithNaver,
       updateProfile,
       changePassword,
+      resetPassword,
       refreshProfile,
     }),
     [
@@ -346,6 +401,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithNaver,
       updateProfile,
       changePassword,
+      resetPassword,
       refreshProfile,
     ],
   );

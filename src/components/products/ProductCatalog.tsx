@@ -107,9 +107,25 @@ export default function ProductCatalog({
       </div>
 
       {filtered.length === 0 ? (
-        <p className="mt-10 text-center text-sm text-muted">
-          검색 결과가 없습니다. 다른 키워드로 찾아 보세요.
-        </p>
+        <div className="mt-10 border border-border bg-white px-6 py-12 text-center">
+          <p className="text-sm font-semibold text-foreground">
+            검색 결과가 없습니다
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            다른 키워드로 찾거나 카테고리를 「전체」로 바꿔 보세요.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setCategory("전체");
+              setSort("recommend");
+            }}
+            className="mt-5 inline-flex h-10 items-center rounded-lg bg-deep-red px-4 text-sm font-semibold text-white"
+          >
+            필터 초기화
+          </button>
+        </div>
       ) : (
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {filtered.map((product) => (

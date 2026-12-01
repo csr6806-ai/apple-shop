@@ -65,6 +65,7 @@ export default function Header() {
           href="/"
           className="flex min-w-0 items-center gap-2 text-forest-green transition-opacity hover:opacity-80"
           onClick={() => setMobileOpen(false)}
+          aria-label={`${BRAND.name} 홈`}
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-deep-red text-sm font-bold text-white">
             {BRAND.mark}

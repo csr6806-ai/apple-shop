@@ -63,7 +63,7 @@ export const farmGallery = [
     caption: "해발 400m 일교차가 만든 붉은 빛깔",
   },
   {
-    src: "https://images.unsplash.com/photo-1601004890684-d8cbf643f5f2?auto=format&fit=crop&w=1000&q=80",
+    src: "https://images.unsplash.com/photo-1579613832125-5d34a13ffe2a?auto=format&fit=crop&w=1000&q=80",
     alt: "바구니에 담긴 신선한 사과",
     caption: "수확 직후 선별대에서 한 알씩 검수",
   },

@@ -9,13 +9,19 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
   const isAdmin = pathname.startsWith("/admin");
 
   if (isAdmin) {
-    return <main className="flex-1">{children}</main>;
+    return (
+      <main id="main-content" className="flex-1">
+        {children}
+      </main>
+    );
   }
 
   return (
     <>
       <Header />
-      <main className="flex-1">{children}</main>
+      <main id="main-content" className="flex-1">
+        {children}
+      </main>
       <Footer />
     </>
   );

@@ -6,6 +6,7 @@ import { Heart } from "lucide-react";
 import type { Product } from "@/types";
 import { formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useToastStore } from "@/store/toastStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 
 interface ProductCardProps {
@@ -15,6 +16,7 @@ interface ProductCardProps {
 
 export default function ProductCard({ product, onOpen }: ProductCardProps) {
   const addItem = useCartStore((s) => s.addItem);
+  const showToast = useToastStore((s) => s.show);
   const toggleWish = useWishlistStore((s) => s.toggle);
   const wished = useWishlistStore((s) => s.has(product.id));
 
@@ -81,6 +83,7 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
               onClick={(e) => {
                 e.stopPropagation();
                 addItem(product, 1);
+                showToast(`${product.name}을(를) 장바구니에 담았습니다`);
               }}
               className="flex h-11 items-center justify-center rounded-lg border border-deep-red bg-white text-sm font-semibold text-deep-red transition-colors hover:bg-deep-red hover:text-white"
             >

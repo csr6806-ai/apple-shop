@@ -35,13 +35,27 @@ export default function WishlistPage() {
         ) : products.length === 0 ? (
           <div className="mt-10 border border-border bg-white px-6 py-16 text-center">
             <Heart className="mx-auto h-10 w-10 text-muted" />
-            <p className="mt-4 text-sm text-muted">아직 찜한 상품이 없습니다.</p>
-            <Link
-              href="/products"
-              className="mt-6 inline-flex h-11 items-center rounded-lg bg-deep-red px-5 text-sm font-semibold text-white"
-            >
-              상품 보러가기
-            </Link>
+            <p className="mt-4 text-base font-semibold text-foreground">
+              아직 찜한 상품이 없습니다
+            </p>
+            <p className="mt-2 text-sm text-muted">
+              마음에 드는 사과에 하트를 눌러 보세요. 나중에 한곳에 모아볼 수
+              있어요.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              <Link
+                href="/products"
+                className="inline-flex h-11 items-center rounded-lg bg-deep-red px-5 text-sm font-semibold text-white"
+              >
+                상품 보러가기
+              </Link>
+              <Link
+                href="/gifts"
+                className="inline-flex h-11 items-center rounded-lg border border-border px-5 text-sm font-semibold"
+              >
+                선물추천 보기
+              </Link>
+            </div>
           </div>
         ) : (
           <ul className="mt-8 divide-y divide-border border border-border bg-white">

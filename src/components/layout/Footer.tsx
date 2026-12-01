@@ -61,22 +61,34 @@ export default function Footer() {
           </p>
           <div className="mt-4 flex flex-wrap gap-3 text-sm">
             <Link
+              href="/support#faq"
+              className="text-white/70 underline-offset-2 hover:underline"
+            >
+              FAQ
+            </Link>
+            <Link
+              href="/order-track"
+              className="text-white/70 underline-offset-2 hover:underline"
+            >
+              주문조회
+            </Link>
+            <Link
               href="/support"
               className="text-white/70 underline-offset-2 hover:underline"
             >
               고객센터
             </Link>
             <Link
+              href="/mypage"
+              className="text-white/70 underline-offset-2 hover:underline"
+            >
+              마이페이지
+            </Link>
+            <Link
               href="/login"
               className="text-white/70 underline-offset-2 hover:underline"
             >
               로그인
-            </Link>
-            <Link
-              href="/admin"
-              className="text-white/50 underline-offset-2 hover:underline"
-            >
-              Admin
             </Link>
           </div>
         </div>

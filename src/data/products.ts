@@ -60,7 +60,7 @@ export const products: Product[] = [
     price: 65000,
     weight: "5kg",
     image:
-      "https://images.unsplash.com/photo-1601004890684-d8cbf643f5f2?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1579613832125-5d34a13ffe2a?auto=format&fit=crop&w=800&q=80",
     badge: "추천",
     brix: "16Brix 이상",
     size: "대과 12과 (균일 선별)",
@@ -94,7 +94,7 @@ export const products: Product[] = [
     price: 18900,
     weight: "3kg",
     image:
-      "https://images.unsplash.com/photo-1567306226416-28f0efdc88ce?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=800&q=80",
     badge: null,
     brix: "14Brix 이상",
     size: "혼합과 (크기 비균일)",
@@ -128,7 +128,7 @@ export const products: Product[] = [
     price: 78000,
     weight: "10kg",
     image:
-      "https://images.unsplash.com/photo-1576179635662-9d1983e97e1e?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?auto=format&fit=crop&w=900&h=700&q=80",
     badge: "BEST",
     brix: "15~17Brix",
     size: "중·대과 약 28~32과",
