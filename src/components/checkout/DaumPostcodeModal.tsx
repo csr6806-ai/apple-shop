@@ -71,7 +71,7 @@ export default function DaumPostcodeModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-[80] flex items-stretch justify-center sm:items-center sm:p-4">
       <button
         type="button"
         aria-label="주소 검색 닫기"
@@ -83,21 +83,24 @@ export default function DaumPostcodeModal({
         role="dialog"
         aria-modal="true"
         aria-label="주소 검색"
-        className="relative z-10 flex h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:h-[600px] sm:rounded-2xl"
+        className="relative z-10 flex h-[100dvh] w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl sm:h-[min(600px,90dvh)] sm:rounded-2xl"
       >
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3 safe-pt">
           <h2 className="text-base font-bold text-foreground">주소 검색</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-full p-2 text-muted transition-colors hover:bg-warm-beige hover:text-foreground"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-warm-beige hover:text-foreground"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div ref={containerRef} className="min-h-0 flex-1 bg-white" />
+        <div
+          ref={containerRef}
+          className="min-h-0 flex-1 bg-white pb-[var(--safe-bottom)]"
+        />
       </div>
     </div>
   );

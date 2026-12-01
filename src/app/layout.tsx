@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Providers from "@/components/layout/Providers";
 import SiteShell from "@/components/layout/SiteShell";
 import "./globals.css";
@@ -8,6 +8,14 @@ const siteUrl =
 
 const ogImage =
   "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&w=1200&q=80";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+  themeColor: "#FAF9F6",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

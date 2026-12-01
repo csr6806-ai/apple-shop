@@ -360,7 +360,7 @@ export default function AdminPage() {
                     ))}
                   </ul>
 
-                  <div className="mt-4 grid gap-3 sm:grid-cols-[180px_1fr_auto]">
+                  <div className="mt-4 grid gap-3 sm:grid-cols-[160px_1fr_auto]">
                     <label className="block text-xs font-medium text-muted">
                       주문 상태
                       <select
@@ -372,7 +372,7 @@ export default function AdminPage() {
                             e.target.value as OrderStatus,
                           )
                         }
-                        className="mt-1 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground outline-none focus:border-forest-green"
+                        className="mt-1 h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-foreground outline-none focus:border-forest-green"
                       >
                         {ORDER_STATUSES.map((status) => (
                           <option key={status} value={status}>
@@ -394,7 +394,7 @@ export default function AdminPage() {
                           }))
                         }
                         placeholder="예: 123456789012"
-                        className="mt-1 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground outline-none focus:border-forest-green"
+                        className="mt-1 h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-foreground outline-none focus:border-forest-green"
                       />
                     </label>
 
@@ -402,7 +402,7 @@ export default function AdminPage() {
                       type="button"
                       disabled={savingId === order.id}
                       onClick={() => void saveTracking(order.id)}
-                      className="h-10 self-end rounded-lg bg-forest-green px-4 text-sm font-semibold text-white hover:bg-forest-green-light disabled:opacity-60 sm:h-[38px]"
+                      className="flex h-11 w-full items-center justify-center rounded-lg bg-forest-green px-4 text-sm font-semibold text-white hover:bg-forest-green-light disabled:opacity-60 sm:w-auto sm:self-end"
                     >
                       {savingId === order.id ? "저장 중" : "송장 저장"}
                     </button>

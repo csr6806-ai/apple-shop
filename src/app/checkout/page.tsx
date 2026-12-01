@@ -306,7 +306,7 @@ export default function CheckoutPage() {
   const normalPay = paymentOptions.filter((o) => o.group === "일반결제");
 
   return (
-    <div className="bg-cream pb-16 pt-8 sm:pt-10">
+    <div className="bg-cream pb-28 pt-6 sm:pb-16 sm:pt-10">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           주문서 작성
@@ -317,7 +317,7 @@ export default function CheckoutPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="mt-8 grid gap-8 lg:grid-cols-[1.4fr_0.9fr]"
+          className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:grid-cols-[1.4fr_0.9fr]"
           noValidate
         >
           <div className="space-y-6">
@@ -822,16 +822,40 @@ export default function CheckoutPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-6 flex h-12 w-full items-center justify-center rounded-lg bg-deep-red text-sm font-semibold text-white transition-colors hover:bg-deep-red-dark disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-6 hidden h-12 w-full items-center justify-center rounded-lg bg-deep-red text-sm font-semibold text-white transition-colors hover:bg-deep-red-dark disabled:cursor-not-allowed disabled:opacity-60 lg:flex"
             >
               {submitting
                 ? "주문 처리 중..."
                 : `${formatPrice(total)} 결제하기`}
             </button>
-            <p className="mt-3 text-center text-xs text-muted">
+            <p className="mt-3 hidden text-center text-xs text-muted lg:block">
               * 실제 PG 결제 전 시뮬레이션 단계입니다.
             </p>
           </aside>
+
+          {/* 모바일 하단 고정 결제 바 */}
+          <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-4 pt-3 backdrop-blur-md lg:hidden safe-pb">
+            <div className="mx-auto flex max-w-6xl items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted">최종 결제 금액</p>
+                <p className="truncate text-lg font-bold text-deep-red">
+                  {formatPrice(total)}
+                </p>
+              </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex h-12 min-w-[9.5rem] items-center justify-center rounded-lg bg-deep-red px-5 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {submitting ? "처리 중..." : "결제하기"}
+              </button>
+            </div>
+            {submitError && (
+              <p className="mx-auto mt-2 max-w-6xl text-xs text-deep-red">
+                {submitError}
+              </p>
+            )}
+          </div>
         </form>
       </div>
 

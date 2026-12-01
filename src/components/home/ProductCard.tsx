@@ -44,7 +44,7 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
           onClick={() => onOpen(product)}
           className="text-left"
         >
-          <h3 className="text-base font-bold leading-snug text-foreground transition-colors group-hover:text-deep-red">
+          <h3 className="text-base font-bold leading-snug break-keep text-foreground transition-colors group-hover:text-deep-red">
             {product.name}
           </h3>
           <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted">
@@ -62,7 +62,7 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
               e.stopPropagation();
               addItem(product, 1);
             }}
-            className="mt-3 w-full rounded-lg border border-deep-red bg-white py-2.5 text-sm font-semibold text-deep-red transition-colors hover:bg-deep-red hover:text-white"
+            className="mt-3 flex h-11 w-full items-center justify-center rounded-lg border border-deep-red bg-white text-sm font-semibold text-deep-red transition-colors hover:bg-deep-red hover:text-white active:bg-deep-red active:text-white"
           >
             장바구니 담기
           </button>

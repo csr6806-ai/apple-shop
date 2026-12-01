@@ -31,10 +31,11 @@ export default function CartDrawer() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeCart();
     };
+    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [isOpen, closeCart]);
@@ -50,8 +51,8 @@ export default function CartDrawer() {
         onClick={closeCart}
       />
 
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-2xl animate-drawer-in">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+      <aside className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-white shadow-2xl animate-drawer-in drawer-height sm:max-w-md">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-5 sm:py-4 safe-pt">
           <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
             <ShoppingBag className="h-5 w-5" />
             장바구니
@@ -60,7 +61,7 @@ export default function CartDrawer() {
             type="button"
             onClick={closeCart}
             aria-label="닫기"
-            className="rounded-full p-2 transition-colors hover:bg-warm-beige"
+            className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-warm-beige"
           >
             <X className="h-5 w-5" />
           </button>
@@ -77,16 +78,16 @@ export default function CartDrawer() {
             <button
               type="button"
               onClick={closeCart}
-              className="mt-6 rounded-lg bg-deep-red px-5 py-2.5 text-sm font-semibold text-white hover:bg-deep-red-dark"
+              className="mt-6 min-h-11 rounded-lg bg-deep-red px-5 py-2.5 text-sm font-semibold text-white hover:bg-deep-red-dark"
             >
               쇼핑 계속하기
             </button>
           </div>
         ) : (
           <>
-            <div className="border-b border-border bg-warm-beige/50 px-5 py-4">
+            <div className="border-b border-border bg-warm-beige/50 px-4 py-4 sm:px-5">
               {remaining > 0 ? (
-                <p className="text-sm text-foreground">
+                <p className="text-sm leading-relaxed text-foreground">
                   <span className="font-semibold text-deep-red">
                     {formatPrice(FREE_SHIPPING_THRESHOLD)}
                   </span>{" "}
@@ -109,7 +110,7 @@ export default function CartDrawer() {
               </div>
             </div>
 
-            <ul className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            <ul className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
               {items.map((item) => (
                 <li key={item.product.id} className="flex gap-3">
                   <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-warm-beige">
@@ -130,7 +131,7 @@ export default function CartDrawer() {
                         type="button"
                         aria-label="상품 삭제"
                         onClick={() => removeItem(item.product.id)}
-                        className="shrink-0 rounded p-1 text-muted hover:bg-warm-beige hover:text-foreground"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-warm-beige hover:text-foreground"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -138,14 +139,14 @@ export default function CartDrawer() {
                     <p className="mt-1 text-sm text-deep-red">
                       {formatPrice(item.product.price)}
                     </p>
-                    <div className="mt-2 flex items-center rounded-md border border-border w-fit">
+                    <div className="mt-2 flex w-fit items-center rounded-md border border-border">
                       <button
                         type="button"
                         aria-label="수량 감소"
                         onClick={() =>
                           updateQuantity(item.product.id, item.quantity - 1)
                         }
-                        className="flex h-8 w-8 items-center justify-center hover:bg-warm-beige"
+                        className="flex h-10 w-10 items-center justify-center hover:bg-warm-beige"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
@@ -158,7 +159,7 @@ export default function CartDrawer() {
                         onClick={() =>
                           updateQuantity(item.product.id, item.quantity + 1)
                         }
-                        className="flex h-8 w-8 items-center justify-center hover:bg-warm-beige"
+                        className="flex h-10 w-10 items-center justify-center hover:bg-warm-beige"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -168,21 +169,21 @@ export default function CartDrawer() {
               ))}
             </ul>
 
-            <div className="border-t border-border px-5 py-4">
+            <div className="border-t border-border px-4 py-4 sm:px-5 safe-pb">
               <dl className="space-y-2 text-sm">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt className="text-muted">총 상품 금액</dt>
                   <dd className="font-medium">{formatPrice(subtotal)}</dd>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt className="text-muted">배송비</dt>
                   <dd className="font-medium">
                     {shippingFee === 0 ? "무료" : formatPrice(shippingFee)}
                   </dd>
                 </div>
-                <div className="flex justify-between border-t border-border pt-2 text-base">
+                <div className="flex justify-between gap-3 border-t border-border pt-2 text-base">
                   <dt className="font-bold">최종 결제 예정 금액</dt>
-                  <dd className="font-bold text-deep-red">
+                  <dd className="shrink-0 font-bold text-deep-red">
                     {formatPrice(total)}
                   </dd>
                 </div>

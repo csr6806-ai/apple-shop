@@ -3,8 +3,8 @@ import { Phone } from "lucide-react";
 
 export default function Footer() {
   return (
-    <footer className="border-t border-border bg-[#2a2a28] text-white">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-3">
+    <footer className="border-t border-border bg-[#2a2a28] text-white safe-pb">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:gap-10 sm:px-6 sm:py-12 md:grid-cols-3">
         <div>
           <p className="text-lg font-bold tracking-tight">아침이슬 과수원</p>
           <p className="mt-3 text-sm leading-relaxed text-white/70">

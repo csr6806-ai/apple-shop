@@ -198,7 +198,7 @@ export default function Reviews() {
           <button
             type="button"
             onClick={() => setShowForm((v) => !v)}
-            className="inline-flex h-11 items-center justify-center rounded-lg bg-forest-green px-5 text-sm font-semibold text-white transition-colors hover:bg-forest-green-light"
+            className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-forest-green px-5 text-sm font-semibold text-white transition-colors hover:bg-forest-green-light sm:w-auto"
           >
             {showForm ? "작성 취소" : "후기 작성하기"}
           </button>
