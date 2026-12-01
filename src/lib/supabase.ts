@@ -1,29 +1,37 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const rawKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+function readSupabaseEnv() {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  const key = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
+  return { url, key };
+}
 
 export function isSupabaseConfigured(): boolean {
+  const { url, key } = readSupabaseEnv();
   return (
-    Boolean(rawUrl) &&
-    Boolean(rawKey) &&
-    rawUrl.startsWith("http") &&
-    !rawUrl.includes("YOUR_PROJECT") &&
-    !rawKey.includes("YOUR_ANON")
+    Boolean(url) &&
+    Boolean(key) &&
+    url.startsWith("http") &&
+    !url.includes("YOUR_PROJECT") &&
+    !key.includes("YOUR_ANON")
   );
 }
 
 let client: SupabaseClient | null = null;
+let clientKey = "";
 
 export function getSupabase(): SupabaseClient {
-  if (!client) {
-    const url = isSupabaseConfigured()
-      ? rawUrl
-      : "https://placeholder.supabase.co";
-    const key = isSupabaseConfigured()
-      ? rawKey
-      : "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.placeholder";
-    client = createClient(url, key);
+  const { url, key } = readSupabaseEnv();
+  const configured = isSupabaseConfigured();
+  const nextUrl = configured ? url : "https://placeholder.supabase.co";
+  const nextKey = configured
+    ? key
+    : "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.placeholder";
+  const fingerprint = `${nextUrl}::${nextKey}`;
+
+  if (!client || clientKey !== fingerprint) {
+    client = createClient(nextUrl, nextKey);
+    clientKey = fingerprint;
   }
   return client;
 }

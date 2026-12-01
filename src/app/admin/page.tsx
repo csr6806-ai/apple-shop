@@ -16,7 +16,6 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { BRAND } from "@/data/brand";
 import { formatPrice } from "@/data/products";
 import { ADMIN_SESSION_KEY } from "@/lib/admin-auth";
-import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { OrderRow, OrderStatus, ProfileRow, ReviewRow } from "@/types";
 
 const ORDER_STATUSES: OrderStatus[] = [
@@ -77,57 +76,55 @@ export default function AdminPage() {
   }, []);
 
   const loadAll = useCallback(async () => {
-    if (!isSupabaseConfigured()) {
-      setFetchError(
-        "Supabase 환경변수가 설정되지 않았습니다. .env.local 의 URL/ANON KEY를 확인해 주세요.",
-      );
-      setOrders([]);
-      setProfiles([]);
-      setReviews([]);
-      return;
-    }
-
     setLoading(true);
     setFetchError("");
-    const supabase = getSupabase();
 
-    const [ordersRes, profilesRes, reviewsRes] = await Promise.all([
-      supabase.from("orders").select("*").order("created_at", { ascending: false }),
-      supabase.from("profiles").select("*").order("created_at", { ascending: false }),
-      supabase.from("reviews").select("*").order("created_at", { ascending: false }),
-    ]);
+    try {
+      const res = await fetch("/api/admin/data", { cache: "no-store" });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        orders?: OrderRow[];
+        profiles?: ProfileRow[];
+        reviews?: ReviewRow[];
+        warnings?: string[];
+      };
 
-    if (ordersRes.error) {
-      console.error(ordersRes.error);
-      setFetchError(
-        "주문 목록을 불러오지 못했습니다. SQL grants/정책을 확인해 주세요.",
-      );
-      setOrders([]);
-    } else {
-      const rows = (ordersRes.data ?? []) as OrderRow[];
+      if (!res.ok || !data.ok) {
+        setFetchError(
+          data.message ||
+            "데이터를 불러오지 못했습니다. 관리자 로그인·Supabase 환경변수를 확인해 주세요.",
+        );
+        setOrders([]);
+        setProfiles([]);
+        setReviews([]);
+        if (res.status === 401) {
+          sessionStorage.removeItem(ADMIN_SESSION_KEY);
+          setAuthed(false);
+        }
+        return;
+      }
+
+      const rows = (data.orders ?? []) as OrderRow[];
       setOrders(rows);
       const drafts: Record<string, string> = {};
       rows.forEach((order) => {
         drafts[order.id] = order.tracking_number ?? "";
       });
       setTrackingDrafts(drafts);
-    }
-
-    if (profilesRes.error) {
-      console.warn("profiles:", profilesRes.error.message);
+      setProfiles((data.profiles ?? []) as ProfileRow[]);
+      setReviews((data.reviews ?? []) as ReviewRow[]);
+      if (data.warnings?.length) {
+        console.warn(data.warnings.join(" | "));
+      }
+    } catch {
+      setFetchError("관리자 API 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+      setOrders([]);
       setProfiles([]);
-    } else {
-      setProfiles((profilesRes.data ?? []) as ProfileRow[]);
-    }
-
-    if (reviewsRes.error) {
-      console.warn("reviews:", reviewsRes.error.message);
       setReviews([]);
-    } else {
-      setReviews((reviewsRes.data ?? []) as ReviewRow[]);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -266,27 +263,36 @@ export default function AdminPage() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    try {
+      await fetch("/api/admin/logout", { method: "POST" });
+    } catch {
+      // ignore
+    }
     setAuthed(false);
   };
 
   const updateStatus = async (orderId: string, status: OrderStatus) => {
     setSavingId(orderId);
-    const { error } = await getSupabase()
-      .from("orders")
-      .update({ status })
-      .eq("id", orderId);
-
-    if (error) {
-      console.error(error);
-      alert("상태 변경에 실패했습니다.");
-    } else {
-      setOrders((prev) =>
-        prev.map((order) =>
-          order.id === orderId ? { ...order, status } : order,
-        ),
-      );
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: orderId, status }),
+      });
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !data.ok) {
+        alert(data.message || "상태 변경에 실패했습니다.");
+      } else {
+        setOrders((prev) =>
+          prev.map((order) =>
+            order.id === orderId ? { ...order, status } : order,
+          ),
+        );
+      }
+    } catch {
+      alert("상태 변경 요청에 실패했습니다.");
     }
     setSavingId(null);
   };
@@ -294,22 +300,26 @@ export default function AdminPage() {
   const saveTracking = async (orderId: string) => {
     setSavingId(orderId);
     const tracking = trackingDrafts[orderId]?.trim() || null;
-    const { error } = await getSupabase()
-      .from("orders")
-      .update({ tracking_number: tracking })
-      .eq("id", orderId);
-
-    if (error) {
-      console.error(error);
-      alert("송장번호 저장에 실패했습니다.");
-    } else {
-      setOrders((prev) =>
-        prev.map((order) =>
-          order.id === orderId
-            ? { ...order, tracking_number: tracking }
-            : order,
-        ),
-      );
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: orderId, tracking_number: tracking }),
+      });
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !data.ok) {
+        alert(data.message || "송장번호 저장에 실패했습니다.");
+      } else {
+        setOrders((prev) =>
+          prev.map((order) =>
+            order.id === orderId
+              ? { ...order, tracking_number: tracking }
+              : order,
+          ),
+        );
+      }
+    } catch {
+      alert("송장 저장 요청에 실패했습니다.");
     }
     setSavingId(null);
   };
@@ -317,18 +327,20 @@ export default function AdminPage() {
   const deleteReview = async (reviewId: string) => {
     if (!confirm("이 후기를 삭제할까요?")) return;
     setSavingId(reviewId);
-    const { error } = await getSupabase()
-      .from("reviews")
-      .delete()
-      .eq("id", reviewId);
-
-    if (error) {
-      console.error(error);
-      alert(
-        "후기 삭제에 실패했습니다. supabase/admin-policies.sql 또는 grants.sql을 실행해 주세요.",
-      );
-    } else {
-      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    try {
+      const res = await fetch("/api/admin/reviews", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: reviewId }),
+      });
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !data.ok) {
+        alert(data.message || "후기 삭제에 실패했습니다.");
+      } else {
+        setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      }
+    } catch {
+      alert("후기 삭제 요청에 실패했습니다.");
     }
     setSavingId(null);
   };

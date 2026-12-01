@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { verifyAdminPassword } from "@/lib/admin-auth";
+import { ADMIN_COOKIE_NAME, verifyAdminPassword } from "@/lib/admin-auth";
+import { getAdminSessionToken } from "@/lib/admin-session";
 
 export async function POST(request: Request) {
   try {
@@ -20,7 +21,15 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ ok: true });
+    const res = NextResponse.json({ ok: true });
+    res.cookies.set(ADMIN_COOKIE_NAME, getAdminSessionToken(), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 12,
+    });
+    return res;
   } catch {
     return NextResponse.json(
       { ok: false, message: "로그인 처리 중 오류가 발생했습니다." },
