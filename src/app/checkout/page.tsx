@@ -1897,6 +1897,7 @@ function CheckoutPageInner() {
                 <input
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  list="coupon-suggestions"
                   placeholder="예: WELCOME3000"
                   className="h-10 flex-1 rounded-lg border border-border bg-cream px-3 text-sm outline-none focus:border-forest-green"
                 />
@@ -1929,9 +1930,28 @@ function CheckoutPageInner() {
                   {couponMessage}
                 </p>
               )}
-              <p className="mt-2 text-[11px] text-muted">
-                체험 코드: WELCOME3000 · APPLE10 · FREESHIP
-              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(["WELCOME3000", "APPLE10", "FREESHIP"] as const).map(
+                  (code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => {
+                        setCouponInput(code);
+                        setCouponMessage("");
+                      }}
+                      className="rounded-full border border-border bg-cream px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-forest-green hover:text-forest-green"
+                    >
+                      {code}
+                    </button>
+                  ),
+                )}
+              </div>
+              <datalist id="coupon-suggestions">
+                <option value="WELCOME3000" />
+                <option value="APPLE10" />
+                <option value="FREESHIP" />
+              </datalist>
             </div>
 
             <dl className="mt-4 space-y-2 text-sm">

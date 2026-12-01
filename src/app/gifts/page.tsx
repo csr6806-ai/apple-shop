@@ -18,6 +18,13 @@ export default function GiftsPage() {
   const closeCart = useCartStore((s) => s.closeCart);
   const showToast = useToastStore((s) => s.show);
   const [selected, setSelected] = useState<Product | null>(null);
+  const [occasion, setOccasion] = useState<"all" | (typeof giftGuides)[number]["id"]>(
+    "all",
+  );
+  const filteredGuides =
+    occasion === "all"
+      ? giftGuides
+      : giftGuides.filter((g) => g.id === occasion);
 
   return (
     <div className="bg-cream">
@@ -39,8 +46,38 @@ export default function GiftsPage() {
           가능합니다. 「선물로 주문」을 누르면 선물 주문서가 바로 열립니다.
         </p>
 
+        <div className="mt-6 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setOccasion("all")}
+            aria-pressed={occasion === "all"}
+            className={`h-9 rounded-full px-3.5 text-sm font-semibold transition-all ${
+              occasion === "all"
+                ? "bg-deep-red text-white"
+                : "border border-border bg-white hover:bg-warm-beige"
+            }`}
+          >
+            전체
+          </button>
+          {giftGuides.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => setOccasion(g.id)}
+              aria-pressed={occasion === g.id}
+              className={`h-9 rounded-full px-3.5 text-sm font-semibold transition-all ${
+                occasion === g.id
+                  ? "bg-deep-red text-white"
+                  : "border border-border bg-white hover:bg-warm-beige"
+              }`}
+            >
+              {g.title.split("·")[0].trim()}
+            </button>
+          ))}
+        </div>
+
         <div className="mt-10 grid gap-6 sm:grid-cols-2">
-          {giftGuides.map((guide) => {
+          {filteredGuides.map((guide) => {
             const product = getProductById(guide.recommendProductId);
             if (!product) return null;
             return (

@@ -424,6 +424,22 @@ export default function CartDrawer() {
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.currentTarget.blur();
+                              return;
+                            }
+                            if (e.key === "ArrowUp") {
+                              e.preventDefault();
+                              updateQuantity(
+                                item.product.id,
+                                item.quantity + 1,
+                              );
+                              return;
+                            }
+                            if (e.key === "ArrowDown") {
+                              e.preventDefault();
+                              updateQuantity(
+                                item.product.id,
+                                item.quantity - 1,
+                              );
                             }
                           }}
                           aria-label="수량 직접 입력"

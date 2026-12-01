@@ -70,6 +70,7 @@ export default function ProductReviews({
   const [author, setAuthor] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [starFilter, setStarFilter] = useState<"all" | "5" | "4plus">("all");
 
   useEffect(() => {
     if (profile?.name) setAuthor(profile.name);
@@ -124,6 +125,12 @@ export default function ProductReviews({
       ) / 10
     );
   }, [reviews]);
+
+  const visibleReviews = useMemo(() => {
+    if (starFilter === "5") return reviews.filter((r) => r.rating === 5);
+    if (starFilter === "4plus") return reviews.filter((r) => r.rating >= 4);
+    return reviews;
+  }, [reviews, starFilter]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -182,6 +189,31 @@ export default function ProductReviews({
             </span>
             <span>· {reviews.length}개</span>
           </div>
+          {reviews.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(
+                [
+                  ["all", "전체"],
+                  ["5", "5점"],
+                  ["4plus", "4점 이상"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setStarFilter(id)}
+                  aria-pressed={starFilter === id}
+                  className={`h-8 rounded-full px-3 text-xs font-semibold ${
+                    starFilter === id
+                      ? "bg-forest-green text-white"
+                      : "border border-border bg-white text-foreground hover:bg-warm-beige"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <button
           type="button"
@@ -248,9 +280,13 @@ export default function ProductReviews({
         <p className="mt-6 text-sm text-muted">
           이 상품의 첫 후기를 남겨 주세요.
         </p>
+      ) : visibleReviews.length === 0 ? (
+        <p className="mt-6 text-sm text-muted">
+          선택한 별점 조건에 맞는 후기가 없습니다.
+        </p>
       ) : (
         <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-          {reviews.map((review) => (
+          {visibleReviews.map((review) => (
             <li key={review.id} className="border border-border bg-white p-4">
               <Stars rating={review.rating} />
               <p className="mt-2 text-sm leading-relaxed text-foreground">

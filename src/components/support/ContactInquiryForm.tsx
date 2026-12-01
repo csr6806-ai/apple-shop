@@ -143,8 +143,8 @@ export default function ContactInquiryForm() {
 
   if (doneId) {
     return (
-      <div className="border border-forest-green/30 bg-forest-green/5 p-6 text-center sm:p-8">
-        <p className="text-sm font-semibold tracking-wide text-forest-green">
+      <div className="animate-fade-up border border-forest-green/30 bg-forest-green/5 p-6 text-center sm:p-8">
+        <p className="animate-[badge-pop_0.45s_ease] text-sm font-semibold tracking-wide text-forest-green">
           접수 완료
         </p>
         <h2 className="mt-2 text-xl font-bold text-foreground">

@@ -33,13 +33,13 @@ export default function Hero() {
         <div className="animate-fade-up-delay-2 mt-7 flex w-full max-w-md flex-col gap-3 sm:mt-8 sm:max-w-none sm:flex-row">
           <Link
             href="/products"
-            className="inline-flex h-12 items-center justify-center rounded-lg bg-deep-red px-7 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-colors hover:bg-deep-red-dark sm:text-base"
+            className="inline-flex h-12 items-center justify-center rounded-lg bg-deep-red px-7 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-all duration-200 hover:scale-[1.03] hover:bg-deep-red-dark active:scale-[0.98] sm:text-base"
           >
             지금 사과 주문하기
           </Link>
           <Link
             href="/farm"
-            className="inline-flex h-12 items-center justify-center rounded-lg border border-white/40 bg-white/10 px-7 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20 sm:text-base"
+            className="inline-flex h-12 items-center justify-center rounded-lg border border-white/40 bg-white/10 px-7 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-200 hover:scale-[1.03] hover:bg-white/20 active:scale-[0.98] sm:text-base"
           >
             농장 이야기 보기
           </Link>

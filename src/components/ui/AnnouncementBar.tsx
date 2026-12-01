@@ -12,7 +12,7 @@ export default function AnnouncementBar() {
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem(KEY) === "1") return;
+      if (localStorage.getItem(KEY) === "1") return;
     } catch {
       /* show */
     }
@@ -44,7 +44,7 @@ export default function AnnouncementBar() {
         onClick={() => {
           setVisible(false);
           try {
-            sessionStorage.setItem(KEY, "1");
+            localStorage.setItem(KEY, "1");
           } catch {
             /* ignore */
           }

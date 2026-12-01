@@ -64,10 +64,10 @@ export default function OrderCompletePage() {
     <div className="bg-cream px-4 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-xl border border-border bg-white p-6 text-center sm:p-10">
         <CheckCircle2
-          className="mx-auto h-14 w-14 text-forest-green"
+          className="mx-auto h-14 w-14 animate-[badge-pop_0.5s_ease] text-forest-green"
           strokeWidth={1.5}
         />
-        <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="mt-4 animate-fade-up text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           {order.isGift ? "선물 주문이 완료되었습니다" : "주문이 완료되었습니다"}
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">

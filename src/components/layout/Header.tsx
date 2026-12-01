@@ -170,7 +170,7 @@ export default function Header() {
               </>
             ) : (
               <Link
-                href="/login"
+                href={`/login?redirect=${encodeURIComponent(pathname || "/")}`}
                 className="hidden h-11 items-center rounded-full px-3 text-sm font-semibold text-forest-green transition-colors hover:bg-warm-beige sm:inline-flex"
               >
                 로그인
@@ -301,7 +301,7 @@ export default function Header() {
                 <>
                   <li>
                     <Link
-                      href="/login"
+                      href={`/login?redirect=${encodeURIComponent(pathname || "/")}`}
                       onClick={() => setMobileOpen(false)}
                       className="block rounded-lg px-3 py-3.5 text-base font-semibold text-forest-green hover:bg-warm-beige"
                     >
