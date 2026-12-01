@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 import { useState } from "react";
 import type { Product } from "@/types";
-import { formatPrice } from "@/data/products";
+import { AVAILABILITY_LABEL, formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
 import { useToastStore } from "@/store/toastStore";
 import { useWishlistStore } from "@/store/wishlistStore";
@@ -42,15 +42,28 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 280px"
           onLoad={() => setImgLoaded(true)}
         />
-        {product.badge && (
-          <span
-            className={`absolute left-3 top-3 z-[2] rounded px-2 py-1 text-[11px] font-bold text-white ${
-              product.badge === "BEST" ? "bg-deep-red" : "bg-forest-green"
-            }`}
-          >
-            {product.badge}
-          </span>
-        )}
+        <div className="absolute left-3 top-3 z-[2] flex flex-col gap-1">
+          {product.badge && (
+            <span
+              className={`rounded px-2 py-1 text-[11px] font-bold text-white ${
+                product.badge === "BEST" ? "bg-deep-red" : "bg-forest-green"
+              }`}
+            >
+              {product.badge}
+            </span>
+          )}
+          {product.availability && product.availability !== "in_stock" && (
+            <span
+              className={`rounded px-2 py-1 text-[11px] font-bold ${
+                product.availability === "seasonal"
+                  ? "bg-amber-700 text-white"
+                  : "bg-white/95 text-deep-red"
+              }`}
+            >
+              {AVAILABILITY_LABEL[product.availability]}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={(e) => {

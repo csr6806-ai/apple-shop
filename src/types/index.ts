@@ -1,5 +1,7 @@
 export type ProductBadge = "BEST" | "추천" | null;
 
+export type ProductAvailability = "in_stock" | "low" | "seasonal";
+
 export interface Product {
   id: string;
   name: string;
@@ -9,6 +11,8 @@ export interface Product {
   weight: string;
   image: string;
   badge: ProductBadge;
+  /** 재고·시즌 안내 (UI 배지·담기 가능 여부) */
+  availability?: ProductAvailability;
   brix: string;
   size: string;
   storage: string;

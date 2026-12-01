@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Minus, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Gift, Heart, Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import type { Product } from "@/types";
 import {
+  AVAILABILITY_LABEL,
+  canAddToCart,
   FREE_SHIPPING_THRESHOLD,
   formatPrice,
   SHIPPING_FEE,
@@ -14,6 +17,7 @@ import { useToastStore } from "@/store/toastStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 
 export default function ProductPurchasePanel({ product }: { product: Product }) {
+  const router = useRouter();
   const [quantity, setQuantity] = useState(1);
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
@@ -23,13 +27,36 @@ export default function ProductPurchasePanel({ product }: { product: Product }) 
 
   const lineTotal = product.price * quantity;
   const needsShipHint = lineTotal < FREE_SHIPPING_THRESHOLD;
+  const purchasable = canAddToCart(product);
+  const availability = product.availability || "in_stock";
 
   const handleAdd = () => {
+    if (!purchasable) {
+      showToast("제철 한정 상품은 시즌 오픈 후 담을 수 있습니다");
+      return;
+    }
     addItem(product, quantity);
     showToast(`${product.name} ${quantity}개를 담았습니다`, {
       label: "장바구니",
       onClick: () => openCart(),
     });
+  };
+
+  const handleBuyNow = () => {
+    if (!purchasable) {
+      showToast("제철 한정 상품은 시즌 오픈 후 주문할 수 있습니다");
+      return;
+    }
+    addItem(product, quantity);
+  };
+
+  const handleGiftOrder = () => {
+    if (!purchasable) {
+      showToast("제철 한정 상품은 시즌 오픈 후 선물 주문할 수 있습니다");
+      return;
+    }
+    addItem(product, quantity);
+    router.push("/checkout?gift=1");
   };
 
   const handleWish = () => {
@@ -44,6 +71,20 @@ export default function ProductPurchasePanel({ product }: { product: Product }) 
   return (
     <>
       <div className="mt-8 space-y-4 border border-border bg-white p-4 sm:p-5">
+        {availability !== "in_stock" && (
+          <p
+            className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+              availability === "seasonal"
+                ? "bg-amber-50 text-amber-900"
+                : "bg-deep-red/10 text-deep-red"
+            }`}
+          >
+            {AVAILABILITY_LABEL[availability]}
+            {availability === "seasonal"
+              ? " · 시즌 오픈 전까지 주문 예약만 안내됩니다"
+              : " · 서둘러 담아 주세요"}
+          </p>
+        )}
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-foreground">수량</span>
           <div className="flex items-center gap-3">
@@ -100,21 +141,42 @@ export default function ProductPurchasePanel({ product }: { product: Product }) 
           <button
             type="button"
             onClick={handleAdd}
-            className="flex h-12 flex-1 items-center justify-center rounded-lg bg-deep-red text-sm font-semibold text-white hover:bg-deep-red-dark"
+            disabled={!purchasable}
+            className="flex h-12 flex-1 items-center justify-center rounded-lg bg-deep-red text-sm font-semibold text-white hover:bg-deep-red-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             장바구니 담기
           </button>
           <Link
             href="/checkout"
-            onClick={() => addItem(product, quantity)}
-            className="flex h-12 flex-1 items-center justify-center rounded-lg border border-forest-green text-sm font-semibold text-forest-green hover:bg-warm-beige"
+            onClick={(e) => {
+              if (!purchasable) {
+                e.preventDefault();
+                handleBuyNow();
+                return;
+              }
+              handleBuyNow();
+            }}
+            className={`flex h-12 flex-1 items-center justify-center rounded-lg border border-forest-green text-sm font-semibold text-forest-green hover:bg-warm-beige ${
+              !purchasable ? "pointer-events-none opacity-50" : ""
+            }`}
+            aria-disabled={!purchasable}
           >
             바로 주문
           </Link>
         </div>
+        <button
+          type="button"
+          onClick={handleGiftOrder}
+          disabled={!purchasable}
+          className="hidden h-11 w-full items-center justify-center gap-2 rounded-lg border border-border text-sm font-semibold text-foreground hover:bg-warm-beige disabled:cursor-not-allowed disabled:opacity-50 sm:flex"
+        >
+          <Gift className="h-4 w-4" />
+          선물로 주문
+        </button>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-white/95 px-4 py-3 backdrop-blur sm:hidden safe-pb">
+      {/* 모바일 sticky: 찜 · 담기 · 바로주문 (데스크톱 패리티) */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-white/95 px-3 py-3 backdrop-blur sm:hidden safe-pb">
         <div className="mx-auto flex max-w-6xl gap-2">
           <button
             type="button"
@@ -132,13 +194,39 @@ export default function ProductPurchasePanel({ product }: { product: Product }) 
           <button
             type="button"
             onClick={handleAdd}
-            className="flex h-12 flex-1 items-center justify-center rounded-lg bg-deep-red text-sm font-semibold text-white"
+            disabled={!purchasable}
+            className="flex h-12 min-w-0 flex-1 items-center justify-center rounded-lg border border-deep-red text-sm font-semibold text-deep-red disabled:opacity-50"
           >
-            담기 · {formatPrice(lineTotal)}
+            담기
           </button>
+          <Link
+            href="/checkout"
+            onClick={(e) => {
+              if (!purchasable) {
+                e.preventDefault();
+                showToast("제철 한정 상품은 시즌 오픈 후 주문할 수 있습니다");
+                return;
+              }
+              addItem(product, quantity);
+            }}
+            className={`flex h-12 min-w-0 flex-[1.4] items-center justify-center rounded-lg bg-deep-red text-sm font-semibold text-white ${
+              !purchasable ? "pointer-events-none opacity-50" : ""
+            }`}
+          >
+            바로 주문 · {formatPrice(lineTotal)}
+          </Link>
         </div>
+        <button
+          type="button"
+          onClick={handleGiftOrder}
+          disabled={!purchasable}
+          className="mx-auto mt-2 flex h-10 w-full max-w-6xl items-center justify-center gap-1.5 rounded-lg text-xs font-semibold text-forest-green disabled:opacity-50"
+        >
+          <Gift className="h-3.5 w-3.5" />
+          선물로 주문하기
+        </button>
       </div>
-      <div className="h-20 sm:hidden" aria-hidden />
+      <div className="h-28 sm:hidden" aria-hidden />
     </>
   );
 }

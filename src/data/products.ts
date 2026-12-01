@@ -79,6 +79,7 @@ export const products: Product[] = [
     image:
       "https://images.unsplash.com/photo-1619546813926-a78fa6372cd2?auto=format&fit=crop&w=800&q=80",
     badge: "추천",
+    availability: "seasonal",
     brix: "14~16Brix",
     size: "중·대과 혼합 16~20과",
     storage: "비교적 빠르게 드시는 것을 권장 (1~2주)",
@@ -96,6 +97,7 @@ export const products: Product[] = [
     image:
       "https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=800&q=80",
     badge: null,
+    availability: "low",
     brix: "14Brix 이상",
     size: "혼합과 (크기 비균일)",
     storage: "냉장 보관 후 빠른 시일 내 사용",
@@ -156,3 +158,16 @@ export const PRODUCT_CATEGORIES = [
   "가정용",
   "선물세트",
 ] as const;
+
+export const AVAILABILITY_LABEL: Record<
+  NonNullable<Product["availability"]>,
+  string
+> = {
+  in_stock: "바로배송",
+  low: "재고 임박",
+  seasonal: "제철 한정",
+};
+
+export function canAddToCart(product: Product): boolean {
+  return product.availability !== "seasonal";
+}

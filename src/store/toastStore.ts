@@ -25,7 +25,8 @@ export const useToastStore = create<ToastState>((set) => ({
   show: (message, action = null) => {
     if (timer) clearTimeout(timer);
     set({ message, visible: true, action: action ?? null });
-    timer = setTimeout(() => set({ visible: false, action: null }), 3200);
+    const ms = action?.onClick || action?.href ? 5200 : 3200;
+    timer = setTimeout(() => set({ visible: false, action: null }), ms);
   },
   hide: () => {
     if (timer) clearTimeout(timer);

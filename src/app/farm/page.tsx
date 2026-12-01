@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
 import { cultivationSteps, farmGallery } from "@/data/content";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 
 export const metadata: Metadata = {
   title: "농장소개",
@@ -12,7 +13,12 @@ export const metadata: Metadata = {
 export default function FarmPage() {
   return (
     <div className="bg-cream">
-      <section className="relative h-[42vh] min-h-[280px] overflow-hidden sm:h-[52vh]">
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <Breadcrumbs
+          items={[{ label: "홈", href: "/" }, { label: "농장소개" }]}
+        />
+      </div>
+      <section className="relative mt-4 h-[42vh] min-h-[280px] overflow-hidden sm:h-[52vh]">
         <Image
           src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1600&q=80"
           alt="청송 산지와 부부워커 사과 농장 풍경"

@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { formatPhoneInput } from "@/lib/checkout-validation";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useCartStore } from "@/store/cartStore";
+import { useToastStore } from "@/store/toastStore";
 import type { OrderRow, OrderStatus } from "@/types";
 
 type Tab = "orders" | "profile" | "password" | "addresses";
@@ -34,6 +35,8 @@ export default function MyPage() {
   } = useAuth();
   const reorderFromItems = useCartStore((s) => s.reorderFromItems);
   const setAddressDraft = useCartStore((s) => s.setAddressDraft);
+  const openCart = useCartStore((s) => s.openCart);
+  const showToast = useToastStore((s) => s.show);
 
   const [tab, setTab] = useState<Tab>("orders");
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -43,10 +46,6 @@ export default function MyPage() {
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [reorderMsg, setReorderMsg] = useState<{
-    id: string;
-    text: string;
-  } | null>(null);
 
   const [profileForm, setProfileForm] = useState({
     name: "",
@@ -429,17 +428,21 @@ export default function MyPage() {
                         type="button"
                         onClick={() => {
                           const result = reorderFromItems(order.items);
-                          setReorderMsg({
-                            id: order.id,
-                            text:
-                              result.added > 0
-                                ? `${result.added}개 상품을 장바구니에 담았습니다.${
-                                    result.skipped
-                                      ? ` (판매 종료 ${result.skipped}개 제외)`
-                                      : ""
-                                  }`
-                                : "담을 수 있는 상품이 없습니다.",
-                          });
+                          if (result.added > 0) {
+                            showToast(
+                              `${result.added}개 상품을 담았습니다${
+                                result.skipped
+                                  ? ` · 판매종료 ${result.skipped}개 제외`
+                                  : ""
+                              }`,
+                              {
+                                label: "장바구니",
+                                onClick: () => openCart(),
+                              },
+                            );
+                          } else {
+                            showToast("담을 수 있는 상품이 없습니다");
+                          }
                         }}
                         className="h-10 rounded-lg bg-deep-red px-3 text-xs font-semibold text-white"
                       >
@@ -475,11 +478,6 @@ export default function MyPage() {
                         </Link>
                       )}
                     </div>
-                    {reorderMsg?.id === order.id && (
-                      <p className="mt-2 text-xs text-forest-green">
-                        {reorderMsg.text}
-                      </p>
-                    )}
                   </li>
                 ))}
               </ul>

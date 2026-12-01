@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Heart, LogOut, Menu, ShoppingBag, UserRound, X } from "lucide-react";
+import {
+  Heart,
+  LogOut,
+  Menu,
+  Search,
+  ShoppingBag,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BRAND, SITE_NAV } from "@/data/brand";
 import { useAuth } from "@/contexts/AuthContext";
@@ -159,6 +167,15 @@ export default function Header() {
                 로그인
               </Link>
             ))}
+
+          <Link
+            href="/products"
+            aria-label="상품 검색"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige"
+            onClick={() => setMobileOpen(false)}
+          >
+            <Search className="h-5 w-5" />
+          </Link>
 
           <Link
             href="/wishlist"

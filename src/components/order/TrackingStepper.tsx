@@ -1,4 +1,5 @@
 import type { OrderStatus } from "@/types";
+import CopyTextButton from "@/components/ui/CopyTextButton";
 import {
   getCarrierTrackingUrl,
   getTrackingStepIndex,
@@ -43,14 +44,17 @@ export default function TrackingStepper({
         })}
       </ol>
       {trackingNumber && (
-        <a
-          href={getCarrierTrackingUrl(trackingNumber)}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-3 inline-flex text-sm font-semibold text-deep-red underline-offset-2 hover:underline"
-        >
-          송장 {trackingNumber} · 택배 조회 열기
-        </a>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <a
+            href={getCarrierTrackingUrl(trackingNumber)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex text-sm font-semibold text-deep-red underline-offset-2 hover:underline"
+          >
+            송장 {trackingNumber} · 택배 조회 열기
+          </a>
+          <CopyTextButton value={trackingNumber} label="송장 복사" />
+        </div>
       )}
     </div>
   );

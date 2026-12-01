@@ -2,7 +2,7 @@
 
 import { ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { FAQ_CATEGORIES, getFaqCategoryLabel } from "@/data/faq";
 import { filterFaqs, getSeedFaqs, sortFaqs } from "@/lib/faqs";
@@ -24,6 +24,8 @@ function FAQInner({
   previewLimit?: number;
 }) {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [items, setItems] = useState<FaqItem[]>(() => getSeedFaqs(true));
   const [source, setSource] = useState<"seed" | "db">("seed");
   const [query, setQuery] = useState(() => searchParams.get("q") || "");
@@ -36,9 +38,25 @@ function FAQInner({
   useEffect(() => {
     const cat = searchParams.get("cat");
     if (isFaqCategory(cat)) setCategory(cat);
+    else if (cat === null || cat === "all") setCategory("all");
     const q = searchParams.get("q");
     if (typeof q === "string") setQuery(q);
   }, [searchParams]);
+
+  // URL 동기화 (공유·북마크) — 검색어는 디바운스
+  useEffect(() => {
+    if (variant === "preview" && pathname === "/") return;
+    const handle = window.setTimeout(() => {
+      const params = new URLSearchParams();
+      if (query.trim()) params.set("q", query.trim());
+      if (category !== "all") params.set("cat", category);
+      const next = params.toString();
+      const current = searchParams.toString();
+      if (next === current) return;
+      router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [query, category, pathname, router, searchParams, variant]);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,6 +154,10 @@ function FAQInner({
             className="h-12 w-full rounded-lg border border-border bg-cream pl-10 pr-3 text-sm outline-none focus:border-forest-green"
           />
         </label>
+        <p className="mt-2 text-xs text-muted" aria-live="polite">
+          {filtered.length}개 결과
+          {query.trim() || category !== "all" ? " · 필터 적용 중" : ""}
+        </p>
 
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
           {FAQ_CATEGORIES.map((item) => {
@@ -159,13 +181,25 @@ function FAQInner({
 
         <div className="mt-8 divide-y divide-border border-y border-border">
           {visible.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted">
-              검색 결과가 없습니다.{" "}
-              <Link href="/support/inquiry" className="underline">
-                이메일 문의
-              </Link>
-              로 남겨 주세요.
-            </p>
+            <div className="py-10 text-center text-sm text-muted">
+              <p>검색 결과가 없습니다.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setCategory("all");
+                }}
+                className="mt-3 text-xs font-semibold text-forest-green underline"
+              >
+                필터 초기화
+              </button>
+              <p className="mt-3">
+                <Link href="/support/inquiry" className="underline">
+                  이메일 문의
+                </Link>
+                로 남겨 주세요.
+              </p>
+            </div>
           ) : (
             visible.map((item) => {
               const isOpen = openId === item.id;

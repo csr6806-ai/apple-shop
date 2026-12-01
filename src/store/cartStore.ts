@@ -35,6 +35,8 @@ interface CartState {
   addItem: (product: Product, quantity?: number, opts?: { keepOpen?: boolean }) => void;
   removeItem: (productId: string) => void;
   removeItems: (productIds: string[]) => void;
+  /** 삭제 직전 스냅샷을 다시 합침 (undo) */
+  restoreItems: (items: CartItem[]) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
   toggleSelect: (productId: string) => void;
@@ -115,6 +117,31 @@ export const useCartStore = create<CartState>()(
             ? state.checkoutProductIds.filter((id) => !removeSet.has(id))
             : null,
         }));
+      },
+
+      restoreItems: (snapshot) => {
+        if (!snapshot.length) return;
+        set((state) => {
+          const map = new Map(
+            state.items.map((item) => [item.product.id, item]),
+          );
+          for (const item of snapshot) {
+            const existing = map.get(item.product.id);
+            if (existing) {
+              map.set(item.product.id, {
+                ...existing,
+                quantity: Math.min(99, existing.quantity + item.quantity),
+              });
+            } else {
+              map.set(item.product.id, item);
+            }
+          }
+          const nextItems = Array.from(map.values());
+          return {
+            items: nextItems,
+            selectedIds: nextItems.map((i) => i.product.id),
+          };
+        });
       },
 
       updateQuantity: (productId, quantity) => {

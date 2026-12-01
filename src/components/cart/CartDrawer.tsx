@@ -12,6 +12,8 @@ import {
 } from "@/data/products";
 import { getFreeShippingUpsells } from "@/lib/cart-upsell";
 import { useCartStore } from "@/store/cartStore";
+import { useToastStore } from "@/store/toastStore";
+import type { CartItem } from "@/types";
 
 export default function CartDrawer() {
   const isOpen = useCartStore((s) => s.isOpen);
@@ -20,6 +22,7 @@ export default function CartDrawer() {
   const closeCart = useCartStore((s) => s.closeCart);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
+  const restoreItems = useCartStore((s) => s.restoreItems);
   const addItem = useCartStore((s) => s.addItem);
   const clearCart = useCartStore((s) => s.clearCart);
   const toggleSelect = useCartStore((s) => s.toggleSelect);
@@ -27,9 +30,18 @@ export default function CartDrawer() {
   const deselectAll = useCartStore((s) => s.deselectAll);
   const removeSelected = useCartStore((s) => s.removeSelected);
   const setCheckoutSelection = useCartStore((s) => s.setCheckoutSelection);
+  const showToast = useToastStore((s) => s.show);
 
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
-  const [actionMsg, setActionMsg] = useState("");
+  const [pendingClear, setPendingClear] = useState(false);
+  const [pendingRemoveSelected, setPendingRemoveSelected] = useState(false);
+
+  const toastUndo = (snapshot: CartItem[], label: string) => {
+    showToast(label, {
+      label: "되돌리기",
+      onClick: () => restoreItems(snapshot),
+    });
+  };
 
   const allSelected =
     items.length > 0 && selectedIds.length === items.length;
@@ -98,24 +110,38 @@ export default function CartDrawer() {
 
   const handleClearAll = () => {
     if (items.length === 0) return;
-    if (!confirm("장바구니를 모두 비울까요?")) return;
+    if (!pendingClear) {
+      setPendingClear(true);
+      setPendingRemoveSelected(false);
+      return;
+    }
+    const snapshot = [...items];
     clearCart();
-    setActionMsg("장바구니를 비웠습니다.");
+    setPendingClear(false);
+    toastUndo(snapshot, "장바구니를 비웠습니다");
   };
 
   const handleRemoveSelected = () => {
     if (selectedCount === 0) {
-      setActionMsg("삭제할 상품을 선택해 주세요.");
+      showToast("삭제할 상품을 선택해 주세요");
       return;
     }
-    if (!confirm(`선택한 ${selectedCount}개 상품을 삭제할까요?`)) return;
+    if (!pendingRemoveSelected) {
+      setPendingRemoveSelected(true);
+      setPendingClear(false);
+      return;
+    }
+    const snapshot = items.filter((item) =>
+      selectedIds.includes(item.product.id),
+    );
     const n = removeSelected();
-    setActionMsg(`${n}개 상품을 삭제했습니다.`);
+    setPendingRemoveSelected(false);
+    toastUndo(snapshot, `${n}개 상품을 삭제했습니다`);
   };
 
   const handleCheckoutSelected = () => {
     if (selectedCount === 0) {
-      setActionMsg("주문할 상품을 선택해 주세요.");
+      showToast("주문할 상품을 선택해 주세요");
       return;
     }
     setCheckoutSelection([...selectedIds]);
@@ -277,25 +303,45 @@ export default function CartDrawer() {
               <button
                 type="button"
                 onClick={handleRemoveSelected}
-                className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-[11px] font-semibold hover:bg-warm-beige"
+                className={`inline-flex h-8 items-center gap-1 rounded-md border px-2 text-[11px] font-semibold ${
+                  pendingRemoveSelected
+                    ? "border-deep-red bg-deep-red/10 text-deep-red"
+                    : "border-border hover:bg-warm-beige"
+                }`}
               >
                 <Trash2 className="h-3 w-3" />
-                선택삭제
+                {pendingRemoveSelected ? "정말 삭제" : "선택삭제"}
               </button>
+              {pendingRemoveSelected && (
+                <button
+                  type="button"
+                  onClick={() => setPendingRemoveSelected(false)}
+                  className="text-[11px] font-semibold text-muted underline"
+                >
+                  취소
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleClearAll}
-                className="inline-flex h-8 items-center rounded-md border border-border px-2 text-[11px] font-semibold text-muted hover:bg-warm-beige hover:text-foreground"
+                className={`inline-flex h-8 items-center rounded-md border px-2 text-[11px] font-semibold ${
+                  pendingClear
+                    ? "border-deep-red bg-deep-red/10 text-deep-red"
+                    : "border-border text-muted hover:bg-warm-beige hover:text-foreground"
+                }`}
               >
-                전체비우기
+                {pendingClear ? "정말 비우기" : "전체비우기"}
               </button>
+              {pendingClear && (
+                <button
+                  type="button"
+                  onClick={() => setPendingClear(false)}
+                  className="text-[11px] font-semibold text-muted underline"
+                >
+                  취소
+                </button>
+              )}
             </div>
-
-            {actionMsg && (
-              <p className="border-b border-border bg-forest-green/5 px-4 py-2 text-xs text-forest-green sm:px-5">
-                {actionMsg}
-              </p>
-            )}
 
             <ul className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
               {items.map((item) => {
@@ -328,7 +374,11 @@ export default function CartDrawer() {
                         <button
                           type="button"
                           aria-label="상품 삭제"
-                          onClick={() => removeItem(item.product.id)}
+                          onClick={() => {
+                            const snapshot = [item];
+                            removeItem(item.product.id);
+                            toastUndo(snapshot, "상품을 삭제했습니다");
+                          }}
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-warm-beige hover:text-foreground"
                         >
                           <X className="h-4 w-4" />

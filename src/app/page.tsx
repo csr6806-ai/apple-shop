@@ -3,6 +3,7 @@ import FAQ from "@/components/home/FAQ";
 import FarmGallery from "@/components/home/FarmGallery";
 import FarmStory from "@/components/home/FarmStory";
 import Hero from "@/components/home/Hero";
+import HomeRecentlyViewed from "@/components/home/HomeRecentlyViewed";
 import ProductSection from "@/components/home/ProductSection";
 import Reviews from "@/components/home/Reviews";
 import SeasonGuide from "@/components/home/SeasonGuide";
@@ -20,6 +21,7 @@ export default function Home() {
       <FarmGallery />
       <Reviews />
       <FAQ variant="preview" previewLimit={5} />
+      <HomeRecentlyViewed />
     </>
   );
 }

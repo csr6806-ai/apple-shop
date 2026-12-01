@@ -46,14 +46,19 @@ function ProductCatalogInner({
   );
 
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (category !== "전체") params.set("cat", category);
-    if (sort !== "recommend") params.set("sort", sort);
-    const next = params.toString();
-    const current = searchParams.toString();
-    if (next === current) return;
-    router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
+    const handle = window.setTimeout(() => {
+      const params = new URLSearchParams();
+      if (query.trim()) params.set("q", query.trim());
+      if (category !== "전체") params.set("cat", category);
+      if (sort !== "recommend") params.set("sort", sort);
+      const next = params.toString();
+      const current = searchParams.toString();
+      if (next === current) return;
+      router.replace(next ? `${pathname}?${next}` : pathname, {
+        scroll: false,
+      });
+    }, 300);
+    return () => window.clearTimeout(handle);
   }, [query, category, sort, pathname, router, searchParams]);
 
   const filtered = useMemo(() => {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
 import { seasonGuide } from "@/data/content";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 
 export const metadata: Metadata = {
   title: "산지이야기",
@@ -13,7 +14,10 @@ export default function StoryPage() {
   return (
     <div className="bg-cream">
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
-        <p className="text-sm font-semibold tracking-wide text-forest-green">
+        <Breadcrumbs
+          items={[{ label: "홈", href: "/" }, { label: "산지이야기" }]}
+        />
+        <p className="mt-4 text-sm font-semibold tracking-wide text-forest-green">
           산지이야기
         </p>
         <h1 className="mt-2 text-3xl font-bold text-foreground sm:text-4xl">

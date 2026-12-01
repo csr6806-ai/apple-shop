@@ -25,12 +25,23 @@ export default function OrderTrackPage() {
 
   useEffect(() => {
     try {
+      const savedPhone = sessionStorage.getItem("apple-shop-track-phone");
+      if (savedPhone) setPhone(savedPhone);
       const raw = sessionStorage.getItem("apple-shop-last-order");
-      if (!raw) return;
+      if (!raw) {
+        if (savedPhone) {
+          setHint("최근 조회한 연락처가 자동으로 입력되었습니다.");
+        }
+        return;
+      }
       const last = JSON.parse(raw) as OrderCompleteInfo;
       if (last.orderNumber) {
         setOrderNumber(last.orderNumber);
-        setHint("최근 주문번호가 자동으로 입력되었습니다.");
+        setHint(
+          savedPhone
+            ? "최근 주문번호·연락처가 자동으로 입력되었습니다."
+            : "최근 주문번호가 자동으로 입력되었습니다.",
+        );
       }
     } catch {
       /* ignore */
@@ -82,6 +93,11 @@ export default function OrderTrackPage() {
     }
 
     setOrder(matched);
+    try {
+      sessionStorage.setItem("apple-shop-track-phone", formatPhoneInput(phone));
+    } catch {
+      /* ignore */
+    }
     setLoading(false);
   };
 
