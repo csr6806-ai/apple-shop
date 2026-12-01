@@ -19,7 +19,7 @@ export default function Home() {
       <Cultivation />
       <FarmGallery />
       <Reviews />
-      <FAQ />
+      <FAQ variant="preview" previewLimit={5} />
     </>
   );
 }

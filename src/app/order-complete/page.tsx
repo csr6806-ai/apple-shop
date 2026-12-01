@@ -5,6 +5,7 @@ import { CheckCircle2, Gift, Home, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BANK_ACCOUNT, paymentLabels } from "@/data/payments";
 import { formatPrice } from "@/data/products";
+import CopyTextButton from "@/components/ui/CopyTextButton";
 import type { OrderCompleteInfo } from "@/types";
 
 export default function OrderCompletePage() {
@@ -80,9 +81,12 @@ export default function OrderCompletePage() {
         </p>
 
         <div className="mt-8 space-y-3 rounded-xl bg-warm-beige/70 p-5 text-left text-sm">
-          <div className="flex justify-between gap-4">
+          <div className="flex items-center justify-between gap-4">
             <span className="text-muted">주문 번호</span>
-            <span className="font-semibold text-foreground">{order.orderNumber}</span>
+            <span className="inline-flex items-center gap-2 font-semibold text-foreground">
+              {order.orderNumber}
+              <CopyTextButton value={order.orderNumber} label="번호 복사" />
+            </span>
           </div>
           <div className="flex justify-between gap-4">
             <span className="text-muted">결제 수단</span>
@@ -195,7 +199,11 @@ export default function OrderCompletePage() {
         </div>
         <p className="mt-3 text-xs text-muted">
           비회원은 주문번호 <strong>{order.orderNumber}</strong>와 연락처로
-          조회할 수 있습니다.
+          조회할 수 있습니다. 문의는{" "}
+          <Link href="/support/inquiry" className="font-semibold underline">
+            이메일 문의
+          </Link>
+          로 남겨 주세요.
         </p>
       </div>
     </div>

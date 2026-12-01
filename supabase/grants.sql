@@ -9,7 +9,11 @@ grant select on public.profiles to anon;
 grant select, insert, update on public.orders to anon, authenticated;
 grant select, insert, delete on public.reviews to anon, authenticated;
 grant select, insert, update, delete on public.faqs to anon, authenticated;
+grant insert on public.inquiries to anon, authenticated;
+grant select on public.inquiries to authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
+
+-- inquiries 테이블이 없다면 schema.sql의 inquiries 섹션을 먼저 실행하세요.
 
 -- Admin 후기 삭제 / 회원 조회 정책
 drop policy if exists "reviews_delete_public" on public.reviews;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Heart, LogOut, Menu, ShoppingBag, UserRound, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BRAND, SITE_NAV } from "@/data/brand";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCartStore } from "@/store/cartStore";
@@ -22,15 +22,28 @@ export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [cartPulse, setCartPulse] = useState(false);
   const openCart = useCartStore((s) => s.openCart);
   const itemCount = useCartStore((s) =>
     s.items.reduce((sum, item) => sum + item.quantity, 0),
   );
   const wishCount = useWishlistStore((s) => s.ids.length);
+  const prevCount = useRef(0);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
+    if (itemCount > prevCount.current) {
+      setCartPulse(true);
+      const t = window.setTimeout(() => setCartPulse(false), 600);
+      prevCount.current = itemCount;
+      return () => window.clearTimeout(t);
+    }
+    prevCount.current = itemCount;
+  }, [itemCount, mounted]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -175,7 +188,11 @@ export default function Header() {
           >
             <ShoppingBag className="h-5 w-5" />
             {badgeCount > 0 && (
-              <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-deep-red px-1 text-[11px] font-bold text-white">
+              <span
+                className={`absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-deep-red px-1 text-[11px] font-bold text-white ${
+                  cartPulse ? "animate-badge-pop" : ""
+                }`}
+              >
                 {badgeCount > 99 ? "99+" : badgeCount}
               </span>
             )}
@@ -271,6 +288,25 @@ export default function Header() {
                 </li>
               </>
             )}
+            <li className="my-1 border-t border-border" />
+            <li>
+              <Link
+                href="/support/faq"
+                onClick={() => setMobileOpen(false)}
+                className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
+              >
+                FAQ 전체
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/support/inquiry"
+                onClick={() => setMobileOpen(false)}
+                className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
+              >
+                이메일 문의
+              </Link>
+            </li>
           </ul>
         </nav>
       )}

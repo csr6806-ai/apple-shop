@@ -176,6 +176,22 @@ a,
   animation: sheet-up 0.3s ease-out both;
 }
 
+@keyframes badge-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-badge-pop {
+  animation: badge-pop 0.55s ease-out;
+}
+
 :focus-visible {
   outline: 2px solid var(--forest-green);
   outline-offset: 2px;
@@ -212,6 +228,7 @@ a,
   .animate-drawer-in,
   .animate-overlay-in,
   .animate-sheet-up,
+  .animate-badge-pop,
   .skeleton {
     animation: none;
   }

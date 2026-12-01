@@ -10,15 +10,23 @@ import type { FaqCategory, FaqItem } from "@/types";
 
 type CategoryFilter = FaqCategory | "all";
 
+export type FAQVariant = "preview" | "full";
+
 function isFaqCategory(value: string | null): value is FaqCategory {
   return FAQ_CATEGORIES.some((c) => c.id === value && c.id !== "all");
 }
 
-function FAQInner() {
+function FAQInner({
+  variant = "preview",
+  previewLimit = 5,
+}: {
+  variant?: FAQVariant;
+  previewLimit?: number;
+}) {
   const searchParams = useSearchParams();
   const [items, setItems] = useState<FaqItem[]>(() => getSeedFaqs(true));
   const [source, setSource] = useState<"seed" | "db">("seed");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => searchParams.get("q") || "");
   const [category, setCategory] = useState<CategoryFilter>(() => {
     const cat = searchParams.get("cat");
     return isFaqCategory(cat) ? cat : "all";
@@ -28,6 +36,8 @@ function FAQInner() {
   useEffect(() => {
     const cat = searchParams.get("cat");
     if (isFaqCategory(cat)) setCategory(cat);
+    const q = searchParams.get("q");
+    if (typeof q === "string") setQuery(q);
   }, [searchParams]);
 
   useEffect(() => {
@@ -44,7 +54,6 @@ function FAQInner() {
         const next = sortFaqs(data.faqs);
         setItems(next);
         setSource(data.source === "db" ? "db" : "seed");
-        setOpenId((prev) => prev ?? next[0]?.id ?? null);
       } catch {
         // keep seed
       }
@@ -60,33 +69,61 @@ function FAQInner() {
     [items, category, query],
   );
 
+  const visible =
+    variant === "preview" ? filtered.slice(0, previewLimit) : filtered;
+  const hiddenCount = Math.max(0, filtered.length - visible.length);
+
   useEffect(() => {
-    if (filtered.length === 0) {
+    if (variant !== "preview") return;
+    if (visible.length === 0) {
       setOpenId(null);
       return;
     }
-    if (!openId || !filtered.some((item) => item.id === openId)) {
-      setOpenId(filtered[0].id);
+    if (!openId || !visible.some((item) => item.id === openId)) {
+      setOpenId(visible[0].id);
     }
-  }, [filtered, openId]);
+  }, [visible, openId, variant]);
 
   return (
     <section id="faq" className="scroll-mt-20 bg-white py-16 sm:py-20">
-      <div className="mx-auto max-w-3xl px-4 sm:px-6">
+      <div
+        className={`mx-auto px-4 sm:px-6 ${
+          variant === "full" ? "max-w-3xl" : "max-w-3xl"
+        }`}
+      >
         <div className="text-center">
           <p className="text-sm font-semibold tracking-wide text-deep-red">
             자주 묻는 질문
           </p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            배송·결제·보관부터 선물까지
+            {variant === "full"
+              ? "FAQ 전체 보기"
+              : "배송·결제·보관부터 선물까지"}
           </h2>
           <p className="mt-3 text-sm text-muted">
             {items.length}개 질문 ·{" "}
             {source === "db" ? "최신 FAQ" : "기본 FAQ"}
-            {" · "}
-            <Link href="/support" className="underline hover:text-foreground">
-              고객센터
-            </Link>
+            {variant === "preview" ? (
+              <>
+                {" · "}
+                <Link
+                  href="/support/faq"
+                  className="underline hover:text-foreground"
+                >
+                  전체 FAQ
+                </Link>
+              </>
+            ) : (
+              <>
+                {" · "}
+                <Link
+                  href="/support/inquiry"
+                  className="underline hover:text-foreground"
+                >
+                  이메일 문의
+                </Link>
+              </>
+            )}
           </p>
         </div>
 
@@ -121,39 +158,41 @@ function FAQInner() {
         </div>
 
         <div className="mt-8 divide-y divide-border border-y border-border">
-          {filtered.length === 0 ? (
+          {visible.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted">
-              검색 결과가 없습니다. 다른 키워드를 입력하거나{" "}
-              <Link href="/support" className="underline">
-                고객센터
+              검색 결과가 없습니다.{" "}
+              <Link href="/support/inquiry" className="underline">
+                이메일 문의
               </Link>
-              로 문의해 주세요.
+              로 남겨 주세요.
             </p>
           ) : (
-            filtered.map((item) => {
+            visible.map((item) => {
               const isOpen = openId === item.id;
               return (
                 <div key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenId(isOpen ? null : item.id)}
-                    aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 py-5 text-left"
-                  >
-                    <span>
-                      <span className="mb-1 block text-[11px] font-semibold tracking-wide text-forest-green">
-                        {getFaqCategoryLabel(item.category)}
+                  <div className="flex items-start gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setOpenId(isOpen ? null : item.id)}
+                      aria-expanded={isOpen}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-4 py-5 text-left"
+                    >
+                      <span>
+                        <span className="mb-1 block text-[11px] font-semibold tracking-wide text-forest-green">
+                          {getFaqCategoryLabel(item.category)}
+                        </span>
+                        <span className="text-sm font-semibold text-foreground sm:text-base">
+                          {item.question}
+                        </span>
                       </span>
-                      <span className="text-sm font-semibold text-foreground sm:text-base">
-                        {item.question}
-                      </span>
-                    </span>
-                    <ChevronDown
-                      className={`h-5 w-5 shrink-0 text-muted transition-transform ${
-                        isOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
+                      <ChevronDown
+                        className={`h-5 w-5 shrink-0 text-muted transition-transform ${
+                          isOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                  </div>
                   <div
                     className={`grid transition-all duration-300 ${
                       isOpen ? "grid-rows-[1fr] pb-5" : "grid-rows-[0fr]"
@@ -163,6 +202,12 @@ function FAQInner() {
                       <p className="text-sm leading-relaxed text-muted">
                         {item.answer}
                       </p>
+                      <Link
+                        href={`/support/faq/${item.id}`}
+                        className="mt-3 inline-flex text-xs font-semibold text-deep-red underline-offset-2 hover:underline"
+                      >
+                        상세 페이지에서 보기
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -170,12 +215,53 @@ function FAQInner() {
             })
           )}
         </div>
+
+        {variant === "preview" && (
+          <div className="mt-8 flex flex-col items-center gap-3 text-center">
+            {hiddenCount > 0 && (
+              <p className="text-sm text-muted">
+                미리보기 {previewLimit}개 · 나머지 {hiddenCount}개는 전체 FAQ에서
+                확인하세요
+              </p>
+            )}
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link
+                href="/support/faq"
+                className="inline-flex h-11 items-center rounded-lg bg-forest-green px-5 text-sm font-semibold text-white hover:bg-forest-green-light"
+              >
+                FAQ 전체 보기
+              </Link>
+              <Link
+                href="/support/inquiry"
+                className="inline-flex h-11 items-center rounded-lg border border-border px-5 text-sm font-semibold hover:bg-warm-beige"
+              >
+                이메일 문의
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {variant === "full" && (
+          <p className="mt-8 text-center text-sm text-muted">
+            원하는 답이 없다면{" "}
+            <Link
+              href="/support/inquiry"
+              className="font-semibold text-deep-red underline"
+            >
+              이메일 문의
+            </Link>
+            를 이용해 주세요.
+          </p>
+        )}
       </div>
     </section>
   );
 }
 
-export default function FAQ() {
+export default function FAQ(props: {
+  variant?: FAQVariant;
+  previewLimit?: number;
+}) {
   return (
     <Suspense
       fallback={
@@ -187,7 +273,7 @@ export default function FAQ() {
         </section>
       }
     >
-      <FAQInner />
+      <FAQInner {...props} />
     </Suspense>
   );
 }

@@ -75,12 +75,32 @@ create index if not exists faqs_sort_order_idx on public.faqs (sort_order asc, c
 create index if not exists faqs_category_idx on public.faqs (category);
 create index if not exists faqs_published_idx on public.faqs (published);
 
+-- 3-2) 이메일 문의
+create table if not exists public.inquiries (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null,
+  phone text,
+  topic text not null default '기타',
+  order_number text,
+  subject text not null,
+  message text not null,
+  status text not null default '접수'
+    check (status in ('접수', '처리중', '완료')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists inquiries_created_at_idx on public.inquiries (created_at desc);
+create index if not exists inquiries_status_idx on public.inquiries (status);
+
 -- 4) 테이블 권한 (anon/authenticated) — RLS와 별도로 필수
 grant usage on schema public to anon, authenticated;
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update on public.orders to anon, authenticated;
 grant select, insert on public.reviews to anon, authenticated;
 grant select, insert, update, delete on public.faqs to anon, authenticated;
+grant insert on public.inquiries to anon, authenticated;
+grant select on public.inquiries to authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
 
 -- 5) RLS
@@ -88,6 +108,7 @@ alter table public.profiles enable row level security;
 alter table public.orders enable row level security;
 alter table public.reviews enable row level security;
 alter table public.faqs enable row level security;
+alter table public.inquiries enable row level security;
 
 drop policy if exists "profiles_select_own" on public.profiles;
 drop policy if exists "profiles_upsert_own" on public.profiles;
@@ -102,6 +123,8 @@ drop policy if exists "faqs_select_public" on public.faqs;
 drop policy if exists "faqs_insert_public" on public.faqs;
 drop policy if exists "faqs_update_public" on public.faqs;
 drop policy if exists "faqs_delete_public" on public.faqs;
+drop policy if exists "inquiries_insert_public" on public.inquiries;
+drop policy if exists "inquiries_select_auth" on public.inquiries;
 drop policy if exists "profiles_select_admin_demo" on public.profiles;
 
 create policy "profiles_select_own"
@@ -171,6 +194,16 @@ create policy "faqs_update_public"
 create policy "faqs_delete_public"
   on public.faqs for delete
   to anon, authenticated
+  using (true);
+
+create policy "inquiries_insert_public"
+  on public.inquiries for insert
+  to anon, authenticated
+  with check (true);
+
+create policy "inquiries_select_auth"
+  on public.inquiries for select
+  to authenticated
   using (true);
 
 -- 관리자 데모: 회원 목록 조회 (운영 시 service role / 별도 정책 권장)

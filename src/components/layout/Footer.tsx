@@ -59,12 +59,24 @@ export default function Footer() {
           <p className="mt-2 text-sm text-white/65">
             카카오톡 채널: {BRAND.kakaoChannel}
           </p>
+          <a
+            href={BRAND.emailMailto}
+            className="mt-2 block text-sm text-white/65 underline-offset-2 hover:text-white hover:underline"
+          >
+            이메일: {BRAND.email}
+          </a>
           <div className="mt-4 flex flex-wrap gap-3 text-sm">
             <Link
-              href="/support#faq"
+              href="/support/faq"
               className="text-white/70 underline-offset-2 hover:underline"
             >
               FAQ
+            </Link>
+            <Link
+              href="/support/inquiry"
+              className="text-white/70 underline-offset-2 hover:underline"
+            >
+              이메일 문의
             </Link>
             <Link
               href="/order-track"

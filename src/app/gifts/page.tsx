@@ -7,19 +7,28 @@ import { useState } from "react";
 import { giftGuides } from "@/data/content";
 import { formatPrice, getProductById } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useToastStore } from "@/store/toastStore";
 import type { Product } from "@/types";
 import ProductModal from "@/components/home/ProductModal";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 
 export default function GiftsPage() {
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
   const closeCart = useCartStore((s) => s.closeCart);
+  const showToast = useToastStore((s) => s.show);
   const [selected, setSelected] = useState<Product | null>(null);
 
   return (
     <div className="bg-cream">
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
-        <p className="text-sm font-semibold tracking-wide text-deep-red">
+        <Breadcrumbs
+          items={[
+            { label: "홈", href: "/" },
+            { label: "선물추천" },
+          ]}
+        />
+        <p className="mt-4 text-sm font-semibold tracking-wide text-deep-red">
           선물추천
         </p>
         <h1 className="mt-2 text-3xl font-bold text-foreground sm:text-4xl">
@@ -27,7 +36,7 @@ export default function GiftsPage() {
         </h1>
         <p className="mt-4 max-w-2xl text-sm leading-7 text-muted sm:text-base">
           상황별 추천 구성을 모아 두었습니다. 선물세트는 메시지 카드 동봉이
-          가능합니다. 배송 요청사항에 문구를 남겨 주세요.
+          가능합니다. 「선물로 주문」을 누르면 선물 주문서가 바로 열립니다.
         </p>
 
         <div className="mt-10 grid gap-6 sm:grid-cols-2">
@@ -78,9 +87,10 @@ export default function GiftsPage() {
                       onClick={() => {
                         addItem(product, 1);
                         closeCart();
+                        showToast("선물 주문서로 이동합니다");
                         router.push("/checkout?gift=1");
                       }}
-                      className="inline-flex h-10 items-center rounded-lg border border-forest-green px-4 text-sm font-semibold text-forest-green hover:bg-warm-beige"
+                      className="inline-flex h-10 items-center rounded-lg bg-forest-green px-4 text-sm font-semibold text-white hover:bg-forest-green-light"
                     >
                       선물로 주문
                     </button>

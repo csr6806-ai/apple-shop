@@ -11,6 +11,8 @@ export const BRAND = {
   mailOrderNo: "2024-경북청송-0123",
   phone: "1588-0000",
   phoneTel: "tel:1588-0000",
+  email: "hello@bubuworker-apple.kr",
+  emailMailto: "mailto:hello@bubuworker-apple.kr",
   hours: "평일 09:00 ~ 18:00 (점심 12:00~13:00)",
   holiday: "주말·공휴일 휴무",
   kakaoChannel: "부부워커사과",

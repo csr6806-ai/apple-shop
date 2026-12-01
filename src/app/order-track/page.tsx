@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import TrackingStepper from "@/components/order/TrackingStepper";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import CopyTextButton from "@/components/ui/CopyTextButton";
 import { formatPrice } from "@/data/products";
 import { paymentLabels } from "@/data/payments";
 import { formatPhoneInput } from "@/lib/checkout-validation";
@@ -158,8 +159,9 @@ export default function OrderTrackPage() {
           <div className="mt-6 space-y-4 border border-border bg-white p-5 sm:p-6 animate-fade-up">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-bold text-foreground">
+                <p className="inline-flex flex-wrap items-center gap-2 text-sm font-bold text-foreground">
                   {order.order_number}
+                  <CopyTextButton value={order.order_number} label="번호 복사" />
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {new Date(order.created_at).toLocaleString("ko-KR")} ·{" "}

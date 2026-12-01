@@ -7,6 +7,8 @@ import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import ProductPurchasePanel from "@/components/products/ProductPurchasePanel";
 import ProductReviews from "@/components/products/ProductReviews";
 import ProductShareButton from "@/components/products/ProductShareButton";
+import ProductViewTracker from "@/components/products/ProductViewTracker";
+import RecentlyViewed from "@/components/products/RecentlyViewed";
 import RelatedProducts from "@/components/products/RelatedProducts";
 
 interface PageProps {
@@ -45,6 +47,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
   return (
     <div className="bg-cream">
+      <ProductViewTracker productId={product.id} />
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Breadcrumbs
@@ -134,6 +137,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         <ProductReviews productName={product.name} />
 
         <RelatedProducts products={related} />
+        <RecentlyViewed excludeId={product.id} />
       </div>
     </div>
   );
