@@ -3,6 +3,7 @@ import FAQ from "@/components/home/FAQ";
 import FarmGallery from "@/components/home/FarmGallery";
 import FarmStory from "@/components/home/FarmStory";
 import Hero from "@/components/home/Hero";
+import HomeJumpNav from "@/components/home/HomeJumpNav";
 import HomeRecentlyViewed from "@/components/home/HomeRecentlyViewed";
 import ProductSection from "@/components/home/ProductSection";
 import Reviews from "@/components/home/Reviews";
@@ -12,6 +13,7 @@ import ValueBanner from "@/components/home/ValueBanner";
 export default function Home() {
   return (
     <>
+      <HomeJumpNav />
       <Hero />
       <ValueBanner />
       <FarmStory />

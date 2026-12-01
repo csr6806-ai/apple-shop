@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import PageShareButton from "@/components/ui/PageShareButton";
 import { formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
 import { useCompareStore } from "@/store/compareStore";
@@ -72,9 +73,15 @@ export default function WishlistPage() {
         />
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold tracking-wide text-deep-red">
-              찜 목록
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold tracking-wide text-deep-red">
+                찜 목록
+              </p>
+              <PageShareButton
+                title="부부워커 사과 찜 목록"
+                text="관심 있는 사과를 모아 두었습니다."
+              />
+            </div>
             <h1 className="mt-2 text-3xl font-bold text-foreground">관심 상품</h1>
             <p className="mt-3 text-sm text-muted">
               하트로 담아 둔 상품입니다. 장바구니로 바로 옮길 수 있어요.

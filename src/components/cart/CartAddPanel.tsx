@@ -162,7 +162,7 @@ export default function CartAddPanel({
                             was ? null : { label: "비교표", href: "/compare" },
                           );
                         }}
-                        className={`rounded-lg px-2 py-1 text-[10px] font-semibold ${
+                        className={`rounded-lg px-2 py-1 text-[10px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-forest-green ${
                           comparingIds.includes(product.id)
                             ? "bg-forest-green/10 text-forest-green"
                             : "border border-border text-muted"

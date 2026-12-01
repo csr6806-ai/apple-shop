@@ -1,8 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
-import { journalEntries } from "@/data/content";
+import JournalCatalog from "@/components/journal/JournalCatalog";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import PageShareButton from "@/components/ui/PageShareButton";
 
@@ -35,43 +34,7 @@ export default function JournalPage() {
           계절을 느끼게 하고 싶어서입니다.
         </p>
 
-        <div className="mt-10 grid gap-8 sm:grid-cols-2">
-          {journalEntries.map((entry) => (
-            <article
-              key={entry.id}
-              className="group overflow-hidden border border-border bg-white transition-shadow duration-300 hover:shadow-md"
-            >
-              <div className="relative aspect-[16/10] overflow-hidden">
-                <Image
-                  src={entry.image}
-                  alt={entry.title}
-                  fill
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  sizes="(max-width: 640px) 100vw, 50vw"
-                />
-              </div>
-              <div className="p-5 sm:p-6">
-                <p className="text-xs font-semibold text-muted">{entry.date}</p>
-                <h2 className="mt-2 text-lg font-bold text-foreground transition-colors group-hover:text-deep-red">
-                  {entry.title}
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-muted">
-                  {entry.summary}
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {entry.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full bg-warm-beige px-2.5 py-1 text-xs font-medium text-forest-green"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
+        <JournalCatalog />
 
         <div className="mt-12 flex flex-wrap justify-center gap-3">
           <Link

@@ -815,6 +815,45 @@ export default function AdminPage() {
                     className="h-10 rounded-lg border border-border bg-white px-2 text-sm text-foreground"
                   />
                 </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rows = [
+                      [
+                        "order_number",
+                        "status",
+                        "orderer_name",
+                        "orderer_phone",
+                        "total_amount",
+                        "payment_method",
+                        "created_at",
+                      ].join(","),
+                      ...filteredOrders.map((o) =>
+                        [
+                          o.order_number,
+                          o.status,
+                          `"${o.orderer_name.replace(/"/g, '""')}"`,
+                          o.orderer_phone,
+                          o.total_amount,
+                          o.payment_method,
+                          o.created_at,
+                        ].join(","),
+                      ),
+                    ].join("\n");
+                    const blob = new Blob([`\uFEFF${rows}`], {
+                      type: "text/csv;charset=utf-8",
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="h-10 rounded-lg border border-forest-green px-3 text-xs font-semibold text-forest-green hover:bg-forest-green/5"
+                >
+                  CSV 내보내기
+                </button>
                 {(orderQuery ||
                   statusFilter !== "all" ||
                   memberFilter !== "all" ||

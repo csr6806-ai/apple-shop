@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  GitCompareArrows,
   Heart,
   LogOut,
   Menu,
@@ -15,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { BRAND, SITE_NAV } from "@/data/brand";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCartStore } from "@/store/cartStore";
+import { useCompareStore } from "@/store/compareStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 
 function navActive(pathname: string, href: string) {
@@ -36,6 +38,7 @@ export default function Header() {
     s.items.reduce((sum, item) => sum + item.quantity, 0),
   );
   const wishCount = useWishlistStore((s) => s.ids.length);
+  const compareCount = useCompareStore((s) => s.ids.length);
   const prevCount = useRef(0);
 
   useEffect(() => {
@@ -190,6 +193,23 @@ export default function Header() {
             onClick={() => setMobileOpen(false)}
           >
             <Search className="h-5 w-5" />
+          </Link>
+
+          <Link
+            href="/compare"
+            aria-label="상품 비교"
+            aria-current={pathname === "/compare" ? "page" : undefined}
+            className={`relative hidden h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-warm-beige sm:flex ${
+              pathname === "/compare" ? "bg-warm-beige text-deep-red" : "text-foreground"
+            }`}
+            onClick={() => setMobileOpen(false)}
+          >
+            <GitCompareArrows className="h-5 w-5" />
+            {mounted && compareCount > 0 && (
+              <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-forest-green px-1 text-[11px] font-bold text-white">
+                {compareCount}
+              </span>
+            )}
           </Link>
 
           <Link

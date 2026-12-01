@@ -34,7 +34,7 @@ export default function ProductCard({
   const [imgLoaded, setImgLoaded] = useState(false);
 
   return (
-    <article className="group flex flex-col overflow-hidden border border-border bg-white transition-shadow hover:shadow-md">
+    <article className="group flex flex-col overflow-hidden border border-border bg-white transition-shadow hover:shadow-md focus-within:border-forest-green/50 focus-within:shadow-md">
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-warm-beige">
         {!imgLoaded && (
           <div className="skeleton absolute inset-0" aria-hidden />
@@ -89,7 +89,7 @@ export default function ProductCard({
           }}
           aria-label={wished ? "찜 해제" : "찜하기"}
           aria-pressed={wished}
-          className={`absolute right-3 top-3 z-[2] flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-sm ${
+          className={`absolute right-3 top-3 z-[2] flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-forest-green ${
             wished ? "text-deep-red" : "text-muted"
           }`}
         >
@@ -102,14 +102,18 @@ export default function ProductCard({
             e.stopPropagation();
             onOpen(product);
           }}
-          className="absolute bottom-3 left-1/2 z-[2] hidden -translate-x-1/2 rounded-full border border-border bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-foreground opacity-0 shadow-sm transition group-hover:opacity-100 sm:inline-flex"
+          className="absolute bottom-3 left-1/2 z-[2] hidden -translate-x-1/2 rounded-full border border-border bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-foreground opacity-0 shadow-sm transition group-hover:opacity-100 focus:opacity-100 focus-visible:ring-2 focus-visible:ring-forest-green sm:inline-flex"
         >
           빠른 보기
         </button>
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <button type="button" onClick={() => onOpen(product)} className="text-left">
+        <button
+          type="button"
+          onClick={() => onOpen(product)}
+          className="rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-forest-green focus-visible:ring-offset-2"
+        >
           <h3 className="text-base font-bold leading-snug break-keep text-foreground transition-colors group-hover:text-deep-red">
             <HighlightText text={product.name} query={highlightQuery} />
           </h3>

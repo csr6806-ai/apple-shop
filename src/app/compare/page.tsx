@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
-import { formatPrice } from "@/data/products";
+import { formatPrice, products as allProducts } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
 import { useCompareStore } from "@/store/compareStore";
 import { useToastStore } from "@/store/toastStore";
@@ -66,7 +66,7 @@ export default function ComparePage() {
         {!mounted ? (
           <div className="mt-10 h-40 skeleton rounded-xl" />
         ) : products.length === 0 ? (
-          <div className="mt-10 border border-border bg-white px-6 py-16 text-center">
+          <div className="mt-10 border border-border bg-white px-6 py-10 text-center">
             <p className="font-semibold text-foreground">비교할 상품이 없습니다</p>
             <p className="mt-2 text-sm text-muted">
               목록에서 관심 상품을 비교함에 담아 보세요.
@@ -77,6 +77,32 @@ export default function ComparePage() {
             >
               상품 보러가기
             </Link>
+            <ul className="mx-auto mt-8 grid max-w-lg gap-2 text-left sm:grid-cols-2">
+              {allProducts
+                .filter((p) => p.badge === "BEST" || p.badge === "추천")
+                .slice(0, 4)
+                .map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const result = toggle(p.id);
+                        if (!result.ok) {
+                          showToast(result.message || "비교 실패");
+                          return;
+                        }
+                        showToast("비교함에 담았습니다");
+                      }}
+                      className="w-full rounded-lg border border-border px-3 py-2 text-left text-xs font-semibold hover:bg-warm-beige"
+                    >
+                      {p.name}
+                      <span className="mt-0.5 block text-[11px] font-normal text-deep-red">
+                        {formatPrice(p.price)} · 비교 담기
+                      </span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
           </div>
         ) : (
           <div className="mt-8 overflow-x-auto border border-border bg-white">
