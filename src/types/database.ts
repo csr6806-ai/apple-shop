@@ -46,6 +46,17 @@ export interface ReviewRow {
   created_at: string;
 }
 
+export interface ProfileRow {
+  id: string;
+  email: string | null;
+  login_id: string | null;
+  name: string | null;
+  phone: string | null;
+  provider: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
 export interface Database {
   public: {
     Tables: {

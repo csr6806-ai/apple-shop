@@ -79,5 +79,5 @@ export const CARD_INSTALLMENTS = [
 export const BANK_ACCOUNT = {
   bank: "농협",
   account: "123-4567-8910-12",
-  holder: "아침이슬과수원(김청송)",
+  holder: "부부워커사과(김동현)",
 };

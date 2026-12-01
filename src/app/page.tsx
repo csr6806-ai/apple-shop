@@ -1,8 +1,11 @@
+import Cultivation from "@/components/home/Cultivation";
 import FAQ from "@/components/home/FAQ";
+import FarmGallery from "@/components/home/FarmGallery";
 import FarmStory from "@/components/home/FarmStory";
 import Hero from "@/components/home/Hero";
 import ProductSection from "@/components/home/ProductSection";
 import Reviews from "@/components/home/Reviews";
+import SeasonGuide from "@/components/home/SeasonGuide";
 import ValueBanner from "@/components/home/ValueBanner";
 
 export default function Home() {
@@ -11,7 +14,10 @@ export default function Home() {
       <Hero />
       <ValueBanner />
       <FarmStory />
+      <SeasonGuide />
       <ProductSection />
+      <Cultivation />
+      <FarmGallery />
       <Reviews />
       <FAQ />
     </>

@@ -8,8 +8,6 @@ import {
 } from "@/lib/auth-oauth";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
-export const dynamic = "force-dynamic";
-
 /**
  * 5·6번 등록 상태 점검용 (시크릿 값은 노출하지 않음)
  * GET /api/setup/status

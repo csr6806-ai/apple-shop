@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { BRAND } from "@/data/brand";
 import Providers from "@/components/layout/Providers";
 import SiteShell from "@/components/layout/SiteShell";
 import "./globals.css";
@@ -20,41 +21,39 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "아침이슬 과수원 | 청송 산지 직송 꿀사과",
-    template: "%s | 아침이슬 과수원",
+    default: `${BRAND.name} | 청송 산지 직송 꿀사과`,
+    template: `%s | ${BRAND.name}`,
   },
-  description:
-    "청송 해발 400m에서 당일 수확한 15Brix 이상 고당도 사과를 문 앞까지 보내드립니다. 산지 직송 · 당일 발송 · 100% 파손 보상.",
+  description: BRAND.description,
   keywords: [
+    "부부워커사과",
     "청송사과",
     "산지직송",
     "꿀사과",
     "부사",
     "선물세트",
-    "아침이슬과수원",
+    "부부농장",
   ],
   openGraph: {
     type: "website",
     locale: "ko_KR",
     url: siteUrl,
-    siteName: "아침이슬 과수원",
-    title: "아침이슬 과수원 | 청송 산지 직송 꿀사과",
-    description:
-      "청송 해발 400m 일교차가 빚어낸 아삭한 식감과 15Brix 이상 고당도 사과를 문 앞까지.",
+    siteName: BRAND.name,
+    title: `${BRAND.name} | 청송 산지 직송 꿀사과`,
+    description: BRAND.description,
     images: [
       {
         url: ogImage,
         width: 1200,
         height: 630,
-        alt: "아침이슬 과수원 산지 직송 꿀사과",
+        alt: `${BRAND.name} 산지 직송 꿀사과`,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "아침이슬 과수원 | 청송 산지 직송 꿀사과",
-    description:
-      "청송 해발 400m에서 당일 수확한 고당도 사과를 문 앞까지 보내드립니다.",
+    title: `${BRAND.name} | 청송 산지 직송 꿀사과`,
+    description: BRAND.description,
     images: [ogImage],
   },
   robots: {

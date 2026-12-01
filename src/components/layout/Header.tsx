@@ -4,15 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Menu, ShoppingBag, UserRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { BRAND, SITE_NAV } from "@/data/brand";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCartStore } from "@/store/cartStore";
-
-const navItems = [
-  { href: "/#farm", label: "농장소개" },
-  { href: "/#products", label: "사과구매" },
-  { href: "/#story", label: "산지이야기" },
-  { href: "/#reviews", label: "고객후기" },
-];
 
 export default function Header() {
   const pathname = usePathname();
@@ -71,15 +65,15 @@ export default function Header() {
           onClick={() => setMobileOpen(false)}
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-deep-red text-sm font-bold text-white">
-            朝
+            {BRAND.mark}
           </span>
           <span className="truncate text-base font-bold tracking-tight sm:text-xl">
-            아침이슬 과수원
+            {BRAND.name}
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex">
-          {navItems.map((item) => (
+        <nav className="hidden items-center gap-5 xl:flex">
+          {SITE_NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -141,7 +135,7 @@ export default function Header() {
 
           <button
             type="button"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige lg:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige xl:hidden"
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? "메뉴 닫기" : "메뉴 열기"}
@@ -152,9 +146,9 @@ export default function Header() {
       </div>
 
       {mobileOpen && (
-        <nav className="border-t border-border bg-cream px-4 py-3 lg:hidden">
+        <nav className="border-t border-border bg-cream px-4 py-3 xl:hidden">
           <ul className="flex flex-col gap-1 pb-[max(0.5rem,var(--safe-bottom))]">
-            {navItems.map((item) => (
+            {SITE_NAV.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}

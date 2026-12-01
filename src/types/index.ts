@@ -45,7 +45,13 @@ export type PaymentMethod =
   | "samsungpay"
   | "phone";
 
-export type { OrderStatus, OrderItemJson, OrderRow, ReviewRow } from "./database";
+export type {
+  OrderStatus,
+  OrderItemJson,
+  OrderRow,
+  ReviewRow,
+  ProfileRow,
+} from "./database";
 
 export interface CheckoutFormData {
   ordererName: string;

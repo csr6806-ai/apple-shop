@@ -143,6 +143,15 @@ a,
   }
 }
 
+@keyframes slow-zoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
 .animate-fade-up {
   animation: fade-up 0.7s ease-out both;
 }

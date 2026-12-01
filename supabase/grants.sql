@@ -5,6 +5,20 @@
 
 grant usage on schema public to anon, authenticated;
 grant select, insert, update on public.profiles to authenticated;
+grant select on public.profiles to anon;
 grant select, insert, update on public.orders to anon, authenticated;
-grant select, insert on public.reviews to anon, authenticated;
+grant select, insert, delete on public.reviews to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
+
+-- Admin 후기 삭제 / 회원 조회 정책
+drop policy if exists "reviews_delete_public" on public.reviews;
+create policy "reviews_delete_public"
+  on public.reviews for delete
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "profiles_select_admin_demo" on public.profiles;
+create policy "profiles_select_admin_demo"
+  on public.profiles for select
+  to anon, authenticated
+  using (true);

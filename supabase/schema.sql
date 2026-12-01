@@ -1,5 +1,5 @@
 -- =========================================================
--- 아침이슬 과수원 · Supabase 테이블 생성 스크립트
+-- 부부워커 사과 · Supabase 테이블 생성 스크립트
 -- Supabase 대시보드 → SQL Editor 에 붙여넣고 Run 하세요
 -- =========================================================
 
@@ -78,6 +78,8 @@ drop policy if exists "orders_select_public" on public.orders;
 drop policy if exists "orders_update_public" on public.orders;
 drop policy if exists "reviews_insert_public" on public.reviews;
 drop policy if exists "reviews_select_public" on public.reviews;
+drop policy if exists "reviews_delete_public" on public.reviews;
+drop policy if exists "profiles_select_admin_demo" on public.profiles;
 
 create policy "profiles_select_own"
   on public.profiles for select
@@ -121,6 +123,20 @@ create policy "reviews_select_public"
   on public.reviews for select
   to anon, authenticated
   using (true);
+
+create policy "reviews_delete_public"
+  on public.reviews for delete
+  to anon, authenticated
+  using (true);
+
+-- 관리자 데모: 회원 목록 조회 (운영 시 service role / 별도 정책 권장)
+create policy "profiles_select_admin_demo"
+  on public.profiles for select
+  to anon, authenticated
+  using (true);
+
+grant delete on public.reviews to anon, authenticated;
+grant select on public.profiles to anon, authenticated;
 
 -- 6) 신규 가입/소셜 로그인 시 profiles 자동 생성
 create or replace function public.handle_new_user()
