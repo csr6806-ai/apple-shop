@@ -357,6 +357,64 @@ function CheckoutPageInner() {
       return;
     }
 
+    const memoJoined = [giftExtra, deliveryMemo, paymentExtra, couponExtra]
+      .filter(Boolean)
+      .join(" / ");
+    const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+    const itemName =
+      items.length === 1
+        ? items[0].product.name
+        : `${items[0].product.name} 외 ${items.length - 1}건`;
+
+    // 카카오페이: 실제 ready → 카카오 결제창 → approve
+    if (form.paymentMethod === "kakaopay") {
+      try {
+        const res = await fetch("/api/payments/kakao/ready", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderNumber,
+            userId: profile?.id || null,
+            ordererName: form.ordererName.trim(),
+            ordererPhone: form.ordererPhone.trim(),
+            recipientName: form.recipientName.trim(),
+            recipientPhone: form.recipientPhone.trim(),
+            zipCode: form.zipCode.trim(),
+            address: form.address.trim(),
+            addressDetail: form.addressDetail.trim() || null,
+            deliveryMemo: memoJoined || null,
+            items: orderItems,
+            totalAmount: total,
+            itemName,
+            quantity: itemCount,
+            isGift: giftMode || undefined,
+            giftMessage: giftMode ? trimmedGift : undefined,
+            couponCode: appliedCoupon?.code,
+            discountAmount: discountAmount || undefined,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          message?: string;
+          redirectUrl?: string;
+        };
+        if (!res.ok || !data.ok || !data.redirectUrl) {
+          setSubmitError(
+            data.message ||
+              "카카오페이 결제 준비에 실패했습니다. Secret Key·CID를 확인해 주세요.",
+          );
+          setSubmitting(false);
+          return;
+        }
+        window.location.href = data.redirectUrl;
+        return;
+      } catch {
+        setSubmitError("카카오페이 결제 요청 중 오류가 발생했습니다.");
+        setSubmitting(false);
+        return;
+      }
+    }
+
     const { error } = await getSupabase().from("orders").insert([
       {
         order_number: orderNumber,
@@ -368,9 +426,7 @@ function CheckoutPageInner() {
         zip_code: form.zipCode.trim(),
         address: form.address.trim(),
         address_detail: form.addressDetail.trim() || null,
-        delivery_memo: [giftExtra, deliveryMemo, paymentExtra, couponExtra]
-          .filter(Boolean)
-          .join(" / "),
+        delivery_memo: memoJoined || null,
         items: orderItems,
         total_amount: total,
         payment_method: form.paymentMethod,
@@ -393,7 +449,7 @@ function CheckoutPageInner() {
       orderNumber,
       paymentMethod: form.paymentMethod,
       totalAmount: total,
-      itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+      itemCount,
       depositorName:
         form.paymentMethod === "bank" ? depositorName.trim() : undefined,
       cardInstallment:
@@ -926,14 +982,21 @@ function CheckoutPageInner() {
                 </div>
               )}
 
-              {(form.paymentMethod === "kakaopay" ||
-                form.paymentMethod === "naverpay" ||
+              {form.paymentMethod === "kakaopay" && (
+                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
+                  결제하기를 누르면 카카오페이 결제창으로 이동합니다. 결제 완료 후
+                  자동으로 주문이 확정됩니다. (Secret Key·CID 설정 필요)
+                </p>
+              )}
+              {(form.paymentMethod === "naverpay" ||
                 form.paymentMethod === "tosspay" ||
                 form.paymentMethod === "samsungpay" ||
                 form.paymentMethod === "phone") && (
                 <p className="mt-4 rounded-lg bg-warm-beige/70 px-3 py-2 text-xs text-muted">
-                  결제하기를 누르면 {paymentOptions.find((p) => p.id === form.paymentMethod)?.label}{" "}
-                  결제 요청이 시뮬레이션으로 완료 처리됩니다.
+                  결제하기를 누르면{" "}
+                  {paymentOptions.find((p) => p.id === form.paymentMethod)?.label}{" "}
+                  결제 요청이 시뮬레이션으로 완료 처리됩니다. 실연동은 카카오페이를
+                  이용해 주세요.
                 </p>
               )}
             </section>
@@ -1118,10 +1181,16 @@ function CheckoutPageInner() {
                 className="flex h-12 min-w-[9.5rem] items-center justify-center rounded-lg bg-deep-red px-5 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {submitting
-                  ? "처리 중..."
-                  : giftMode
-                    ? "선물 결제하기"
-                    : "결제하기"}
+                  ? form.paymentMethod === "kakaopay"
+                    ? "카카오페이 연결 중..."
+                    : "처리 중..."
+                  : form.paymentMethod === "kakaopay"
+                    ? giftMode
+                      ? "카카오페이로 선물 결제"
+                      : "카카오페이로 결제"
+                    : giftMode
+                      ? "선물 결제하기"
+                      : "결제하기"}
               </button>
             </div>
             {submitError && (

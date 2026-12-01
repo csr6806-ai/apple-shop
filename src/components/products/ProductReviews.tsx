@@ -3,8 +3,13 @@
 import { Star } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { seedReviews } from "@/data/reviews";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { Review } from "@/types";
+
+function seedForProduct(productName: string): Review[] {
+  return seedReviews.filter((r) => r.productName === productName);
+}
 
 function Stars({
   rating,
@@ -74,6 +79,7 @@ export default function ProductReviews({
     let cancelled = false;
     async function load() {
       if (!isSupabaseConfigured()) {
+        setReviews(seedForProduct(productName));
         setLoading(false);
         return;
       }
@@ -86,20 +92,22 @@ export default function ProductReviews({
 
       if (cancelled) return;
       if (fetchError) {
-        setError("후기를 불러오지 못했습니다.");
+        setReviews(seedForProduct(productName));
         setLoading(false);
         return;
       }
-      setReviews(
-        (data ?? []).map((row) => ({
-          id: row.id as string,
-          author: row.author_name as string,
-          rating: row.rating as number,
-          content: row.content as string,
-          productName: row.product_name as string,
-          date: formatDate(row.created_at as string),
-        })),
+      const remote = (data ?? []).map((row) => ({
+        id: row.id as string,
+        author: row.author_name as string,
+        rating: row.rating as number,
+        content: row.content as string,
+        productName: row.product_name as string,
+        date: formatDate(row.created_at as string),
+      }));
+      const seeds = seedForProduct(productName).filter(
+        (s) => !remote.some((r) => r.content.trim() === s.content.trim()),
       );
+      setReviews(remote.length > 0 ? [...remote, ...seeds] : seeds);
       setLoading(false);
     }
     void load();

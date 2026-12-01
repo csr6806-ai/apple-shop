@@ -3,8 +3,21 @@
 import { Star } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { products } from "@/data/products";
+import { seedReviews } from "@/data/reviews";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { Review } from "@/types";
+
+function mergeReviews(remote: Review[]): Review[] {
+  if (remote.length === 0) return seedReviews;
+  const ids = new Set(remote.map((r) => r.id));
+  const contents = new Set(remote.map((r) => r.content.trim()));
+  const extras = seedReviews.filter(
+    (s) => !ids.has(s.id) && !contents.has(s.content.trim()),
+  );
+  // DB 후기가 적으면 시드를 뒤에 채워 최소 4개 노출
+  if (remote.length >= 4) return remote;
+  return [...remote, ...extras].slice(0, Math.max(4, remote.length));
+}
 
 function StarRating({
   rating,
@@ -71,7 +84,7 @@ function mapRemoteReview(row: {
 }
 
 export default function Reviews() {
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<Review[]>(seedReviews);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [rating, setRating] = useState(5);
@@ -89,10 +102,8 @@ export default function Reviews() {
     async function loadReviews() {
       if (!isSupabaseConfigured()) {
         if (!cancelled) {
-          setReviews([]);
-          setError(
-            "후기를 불러오려면 Supabase 환경변수를 설정해 주세요.",
-          );
+          setReviews(seedReviews);
+          setError("");
           setLoading(false);
         }
         return;
@@ -108,25 +119,25 @@ export default function Reviews() {
 
       if (fetchError) {
         console.error(fetchError);
-        setReviews([]);
-        setError(
-          "후기를 불러오지 못했습니다. DB 권한(grants.sql)을 확인해 주세요.",
-        );
+        setReviews(seedReviews);
+        setError("");
         setLoading(false);
         return;
       }
 
       setReviews(
-        (data ?? []).map((row) =>
-          mapRemoteReview(
-            row as {
-              id: string;
-              author_name: string;
-              rating: number;
-              content: string;
-              product_name: string;
-              created_at: string;
-            },
+        mergeReviews(
+          (data ?? []).map((row) =>
+            mapRemoteReview(
+              row as {
+                id: string;
+                author_name: string;
+                rating: number;
+                content: string;
+                product_name: string;
+                created_at: string;
+              },
+            ),
           ),
         ),
       );

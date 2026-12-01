@@ -12,8 +12,8 @@ export const paymentOptions: PaymentOption[] = [
   {
     id: "kakaopay",
     label: "카카오페이",
-    desc: "카카오톡에서 비밀번호만으로 결제",
-    badge: "인기",
+    desc: "카카오페이 공식 API로 실결제 (ready → 승인)",
+    badge: "실결제",
     group: "간편결제",
   },
   {

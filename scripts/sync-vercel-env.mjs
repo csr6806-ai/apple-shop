@@ -21,6 +21,8 @@ const KEYS = [
   "ADMIN_PASSWORD",
   "NEXT_PUBLIC_ADMIN_PASSWORD",
   "NEXT_PUBLIC_SITE_URL",
+  "KAKAO_PAY_SECRET_KEY",
+  "KAKAO_PAY_CID",
 ];
 
 function parseEnv(content) {
