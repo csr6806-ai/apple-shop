@@ -58,17 +58,36 @@ create table if not exists public.reviews (
 
 create index if not exists reviews_created_at_idx on public.reviews (created_at desc);
 
+-- 3-1) FAQ 테이블
+create table if not exists public.faqs (
+  id uuid primary key default gen_random_uuid(),
+  category text not null
+    check (category in ('shipping', 'order', 'return', 'storage', 'product', 'gift', 'member')),
+  question text not null,
+  answer text not null,
+  sort_order integer not null default 0,
+  published boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists faqs_sort_order_idx on public.faqs (sort_order asc, created_at desc);
+create index if not exists faqs_category_idx on public.faqs (category);
+create index if not exists faqs_published_idx on public.faqs (published);
+
 -- 4) 테이블 권한 (anon/authenticated) — RLS와 별도로 필수
 grant usage on schema public to anon, authenticated;
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update on public.orders to anon, authenticated;
 grant select, insert on public.reviews to anon, authenticated;
+grant select, insert, update, delete on public.faqs to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
 
 -- 5) RLS
 alter table public.profiles enable row level security;
 alter table public.orders enable row level security;
 alter table public.reviews enable row level security;
+alter table public.faqs enable row level security;
 
 drop policy if exists "profiles_select_own" on public.profiles;
 drop policy if exists "profiles_upsert_own" on public.profiles;
@@ -79,6 +98,10 @@ drop policy if exists "orders_update_public" on public.orders;
 drop policy if exists "reviews_insert_public" on public.reviews;
 drop policy if exists "reviews_select_public" on public.reviews;
 drop policy if exists "reviews_delete_public" on public.reviews;
+drop policy if exists "faqs_select_public" on public.faqs;
+drop policy if exists "faqs_insert_public" on public.faqs;
+drop policy if exists "faqs_update_public" on public.faqs;
+drop policy if exists "faqs_delete_public" on public.faqs;
 drop policy if exists "profiles_select_admin_demo" on public.profiles;
 
 create policy "profiles_select_own"
@@ -126,6 +149,27 @@ create policy "reviews_select_public"
 
 create policy "reviews_delete_public"
   on public.reviews for delete
+  to anon, authenticated
+  using (true);
+
+create policy "faqs_select_public"
+  on public.faqs for select
+  to anon, authenticated
+  using (true);
+
+create policy "faqs_insert_public"
+  on public.faqs for insert
+  to anon, authenticated
+  with check (true);
+
+create policy "faqs_update_public"
+  on public.faqs for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+create policy "faqs_delete_public"
+  on public.faqs for delete
   to anon, authenticated
   using (true);
 

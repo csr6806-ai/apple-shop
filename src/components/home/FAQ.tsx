@@ -1,11 +1,60 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
-import { useState } from "react";
-import { faqItems } from "@/data/faq";
+import { ChevronDown, Search } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { FAQ_CATEGORIES, getFaqCategoryLabel } from "@/data/faq";
+import { filterFaqs, getSeedFaqs, sortFaqs } from "@/lib/faqs";
+import type { FaqCategory, FaqItem } from "@/types";
+
+type CategoryFilter = FaqCategory | "all";
 
 export default function FAQ() {
-  const [openId, setOpenId] = useState<string | null>(faqItems[0]?.id ?? null);
+  const [items, setItems] = useState<FaqItem[]>(() => getSeedFaqs(true));
+  const [source, setSource] = useState<"seed" | "db">("seed");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<CategoryFilter>("all");
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const res = await fetch("/api/faqs", { cache: "no-store" });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          source?: "seed" | "db";
+          faqs?: FaqItem[];
+        };
+        if (cancelled || !data.ok || !data.faqs?.length) return;
+        const next = sortFaqs(data.faqs);
+        setItems(next);
+        setSource(data.source === "db" ? "db" : "seed");
+        setOpenId((prev) => prev ?? next[0]?.id ?? null);
+      } catch {
+        // keep seed
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filtered = useMemo(
+    () => filterFaqs(items, { category, query }),
+    [items, category, query],
+  );
+
+  useEffect(() => {
+    if (filtered.length === 0) {
+      setOpenId(null);
+      return;
+    }
+    if (!openId || !filtered.some((item) => item.id === openId)) {
+      setOpenId(filtered[0].id);
+    }
+  }, [filtered, openId]);
 
   return (
     <section id="faq" className="scroll-mt-20 bg-white py-16 sm:py-20">
@@ -15,44 +64,97 @@ export default function FAQ() {
             자주 묻는 질문
           </p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            배송·보관·교환이 궁금하신가요?
+            배송·결제·보관부터 선물까지
           </h2>
+          <p className="mt-3 text-sm text-muted">
+            {items.length}개 질문 ·{" "}
+            {source === "db" ? "최신 FAQ" : "기본 FAQ"}
+            {" · "}
+            <Link href="/support" className="underline hover:text-foreground">
+              고객센터
+            </Link>
+          </p>
         </div>
 
-        <div className="mt-10 divide-y divide-border border-y border-border">
-          {faqItems.map((item) => {
-            const isOpen = openId === item.id;
+        <label className="relative mt-8 block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="키워드로 검색 (예: 파손, 쿠폰, 냉장)"
+            className="h-12 w-full rounded-lg border border-border bg-cream pl-10 pr-3 text-sm outline-none focus:border-forest-green"
+          />
+        </label>
+
+        <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+          {FAQ_CATEGORIES.map((item) => {
+            const active = category === item.id;
             return (
-              <div key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => setOpenId(isOpen ? null : item.id)}
-                  aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between gap-4 py-5 text-left"
-                >
-                  <span className="text-sm font-semibold text-foreground sm:text-base">
-                    {item.question}
-                  </span>
-                  <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-muted transition-transform ${
-                      isOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                <div
-                  className={`grid transition-all duration-300 ${
-                    isOpen ? "grid-rows-[1fr] pb-5" : "grid-rows-[0fr]"
-                  }`}
-                >
-                  <div className="overflow-hidden">
-                    <p className="text-sm leading-relaxed text-muted">
-                      {item.answer}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setCategory(item.id)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-forest-green text-white"
+                    : "border border-border bg-cream text-foreground hover:bg-warm-beige"
+                }`}
+              >
+                {item.label}
+              </button>
             );
           })}
+        </div>
+
+        <div className="mt-8 divide-y divide-border border-y border-border">
+          {filtered.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted">
+              검색 결과가 없습니다. 다른 키워드를 입력하거나{" "}
+              <Link href="/support" className="underline">
+                고객센터
+              </Link>
+              로 문의해 주세요.
+            </p>
+          ) : (
+            filtered.map((item) => {
+              const isOpen = openId === item.id;
+              return (
+                <div key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(isOpen ? null : item.id)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center justify-between gap-4 py-5 text-left"
+                  >
+                    <span>
+                      <span className="mb-1 block text-[11px] font-semibold tracking-wide text-forest-green">
+                        {getFaqCategoryLabel(item.category)}
+                      </span>
+                      <span className="text-sm font-semibold text-foreground sm:text-base">
+                        {item.question}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-5 w-5 shrink-0 text-muted transition-transform ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  <div
+                    className={`grid transition-all duration-300 ${
+                      isOpen ? "grid-rows-[1fr] pb-5" : "grid-rows-[0fr]"
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <p className="text-sm leading-relaxed text-muted">
+                        {item.answer}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </section>

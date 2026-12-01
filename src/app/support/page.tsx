@@ -21,8 +21,8 @@ export default function SupportPage() {
             무엇을 도와드릴까요?
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-muted sm:text-base">
-            배송·파손·선물 카드·회원 문의는 아래 채널로 연락해 주세요. 자주 묻는
-            질문은 페이지 하단 FAQ에서 먼저 확인할 수 있습니다.
+            배송·파손·선물 카드·회원 문의는 아래 채널로 연락해 주세요. 하단 FAQ에서
+            카테고리·키워드로 먼저 찾아보시고, 없으면 전화·카카오톡으로 문의하세요.
           </p>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-3">

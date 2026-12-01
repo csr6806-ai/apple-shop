@@ -8,6 +8,7 @@ grant select, insert, update on public.profiles to authenticated;
 grant select on public.profiles to anon;
 grant select, insert, update on public.orders to anon, authenticated;
 grant select, insert, delete on public.reviews to anon, authenticated;
+grant select, insert, update, delete on public.faqs to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
 
 -- Admin 후기 삭제 / 회원 조회 정책

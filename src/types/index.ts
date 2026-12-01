@@ -30,10 +30,22 @@ export interface Review {
   productName: string;
 }
 
+export type FaqCategory =
+  | "shipping"
+  | "order"
+  | "return"
+  | "storage"
+  | "product"
+  | "gift"
+  | "member";
+
 export interface FaqItem {
   id: string;
+  category: FaqCategory;
   question: string;
   answer: string;
+  sortOrder: number;
+  published: boolean;
 }
 
 export type PaymentMethod =
@@ -51,6 +63,7 @@ export type {
   OrderRow,
   ReviewRow,
   ProfileRow,
+  FaqRow,
 } from "./database";
 
 export interface CheckoutFormData {

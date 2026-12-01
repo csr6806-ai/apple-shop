@@ -3,6 +3,7 @@
 import {
   Banknote,
   ClipboardList,
+  CircleHelp,
   Lock,
   LogOut,
   MessageSquare,
@@ -14,9 +15,23 @@ import {
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { BRAND } from "@/data/brand";
+import { FAQ_CATEGORIES, getFaqCategoryLabel } from "@/data/faq";
 import { formatPrice } from "@/data/products";
 import { ADMIN_SESSION_KEY } from "@/lib/admin-auth";
-import type { OrderRow, OrderStatus, ProfileRow, ReviewRow } from "@/types";
+import { mapFaqRow, sortFaqs } from "@/lib/faqs";
+import type {
+  FaqCategory,
+  FaqItem,
+  FaqRow,
+  OrderRow,
+  OrderStatus,
+  ProfileRow,
+  ReviewRow,
+} from "@/types";
+
+const FAQ_CATEGORY_OPTIONS = FAQ_CATEGORIES.filter(
+  (c): c is { id: FaqCategory; label: string } => c.id !== "all",
+);
 
 const ORDER_STATUSES: OrderStatus[] = [
   "입금대기",
@@ -35,8 +50,16 @@ const paymentLabels: Record<string, string> = {
   phone: "휴대폰 결제",
 };
 
-type AdminTab = "orders" | "members" | "reviews";
+type AdminTab = "orders" | "members" | "reviews" | "faqs";
 type MemberFilter = "all" | "member" | "guest";
+
+const emptyFaqForm = {
+  category: "shipping" as FaqCategory,
+  question: "",
+  answer: "",
+  sortOrder: 100,
+  published: true,
+};
 
 function isToday(iso: string) {
   const d = new Date(iso);
@@ -58,6 +81,7 @@ export default function AdminPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
+  const [faqs, setFaqs] = useState<FaqItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState("");
   const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>(
@@ -68,6 +92,13 @@ export default function AdminPage() {
   const [orderQuery, setOrderQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [memberFilter, setMemberFilter] = useState<MemberFilter>("all");
+  const [faqQuery, setFaqQuery] = useState("");
+  const [faqCategoryFilter, setFaqCategoryFilter] = useState<
+    FaqCategory | "all"
+  >("all");
+  const [faqForm, setFaqForm] = useState(emptyFaqForm);
+  const [editingFaqId, setEditingFaqId] = useState<string | null>(null);
+  const [faqMessage, setFaqMessage] = useState("");
 
   useEffect(() => {
     if (sessionStorage.getItem(ADMIN_SESSION_KEY) === "1") {
@@ -87,6 +118,7 @@ export default function AdminPage() {
         orders?: OrderRow[];
         profiles?: ProfileRow[];
         reviews?: ReviewRow[];
+        faqs?: FaqRow[];
         warnings?: string[];
       };
 
@@ -98,6 +130,7 @@ export default function AdminPage() {
         setOrders([]);
         setProfiles([]);
         setReviews([]);
+        setFaqs([]);
         if (res.status === 401) {
           sessionStorage.removeItem(ADMIN_SESSION_KEY);
           setAuthed(false);
@@ -114,6 +147,7 @@ export default function AdminPage() {
       setTrackingDrafts(drafts);
       setProfiles((data.profiles ?? []) as ProfileRow[]);
       setReviews((data.reviews ?? []) as ReviewRow[]);
+      setFaqs(sortFaqs((data.faqs ?? []).map(mapFaqRow)));
       if (data.warnings?.length) {
         console.warn(data.warnings.join(" | "));
       }
@@ -122,6 +156,7 @@ export default function AdminPage() {
       setOrders([]);
       setProfiles([]);
       setReviews([]);
+      setFaqs([]);
     } finally {
       setLoading(false);
     }
@@ -145,8 +180,24 @@ export default function AdminPage() {
       guestOrderCount: orders.length - memberOrders.length,
       memberCount: profiles.length,
       reviewCount: reviews.length,
+      faqCount: faqs.length,
+      faqPublished: faqs.filter((f) => f.published).length,
     };
-  }, [orders, profiles, reviews]);
+  }, [orders, profiles, reviews, faqs]);
+
+  const filteredFaqs = useMemo(() => {
+    const q = faqQuery.trim().toLowerCase();
+    return faqs.filter((item) => {
+      if (faqCategoryFilter !== "all" && item.category !== faqCategoryFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.question.toLowerCase().includes(q) ||
+        item.answer.toLowerCase().includes(q)
+      );
+    });
+  }, [faqs, faqQuery, faqCategoryFilter]);
 
   const filteredOrders = useMemo(() => {
     const q = orderQuery.trim().toLowerCase();
@@ -345,6 +396,153 @@ export default function AdminPage() {
     setSavingId(null);
   };
 
+  const resetFaqForm = () => {
+    setFaqForm(emptyFaqForm);
+    setEditingFaqId(null);
+  };
+
+  const startEditFaq = (item: FaqItem) => {
+    setEditingFaqId(item.id);
+    setFaqForm({
+      category: item.category,
+      question: item.question,
+      answer: item.answer,
+      sortOrder: item.sortOrder,
+      published: item.published,
+    });
+    setFaqMessage("");
+  };
+
+  const saveFaq = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingId(editingFaqId ?? "faq-new");
+    setFaqMessage("");
+    try {
+      const res = await fetch("/api/admin/faqs", {
+        method: editingFaqId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          editingFaqId
+            ? {
+                id: editingFaqId,
+                category: faqForm.category,
+                question: faqForm.question,
+                answer: faqForm.answer,
+                sortOrder: faqForm.sortOrder,
+                published: faqForm.published,
+              }
+            : {
+                action: "create",
+                category: faqForm.category,
+                question: faqForm.question,
+                answer: faqForm.answer,
+                sortOrder: faqForm.sortOrder,
+                published: faqForm.published,
+              },
+        ),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        faq?: FaqItem;
+      };
+      if (!res.ok || !data.ok || !data.faq) {
+        setFaqMessage(data.message || "FAQ 저장에 실패했습니다.");
+      } else {
+        setFaqs((prev) => {
+          const next = editingFaqId
+            ? prev.map((f) => (f.id === editingFaqId ? data.faq! : f))
+            : [...prev, data.faq!];
+          return sortFaqs(next);
+        });
+        resetFaqForm();
+        setFaqMessage(editingFaqId ? "FAQ를 수정했습니다." : "FAQ를 등록했습니다.");
+      }
+    } catch {
+      setFaqMessage("FAQ 저장 요청에 실패했습니다.");
+    }
+    setSavingId(null);
+  };
+
+  const deleteFaq = async (faqId: string) => {
+    if (!confirm("이 FAQ를 삭제할까요?")) return;
+    setSavingId(faqId);
+    try {
+      const res = await fetch("/api/admin/faqs", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: faqId }),
+      });
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !data.ok) {
+        alert(data.message || "FAQ 삭제에 실패했습니다.");
+      } else {
+        setFaqs((prev) => prev.filter((f) => f.id !== faqId));
+        if (editingFaqId === faqId) resetFaqForm();
+      }
+    } catch {
+      alert("FAQ 삭제 요청에 실패했습니다.");
+    }
+    setSavingId(null);
+  };
+
+  const toggleFaqPublished = async (item: FaqItem) => {
+    setSavingId(item.id);
+    try {
+      const res = await fetch("/api/admin/faqs", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id, published: !item.published }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        faq?: FaqItem;
+      };
+      if (!res.ok || !data.ok || !data.faq) {
+        alert(data.message || "게시 상태 변경에 실패했습니다.");
+      } else {
+        setFaqs((prev) =>
+          sortFaqs(prev.map((f) => (f.id === item.id ? data.faq! : f))),
+        );
+      }
+    } catch {
+      alert("게시 상태 변경 요청에 실패했습니다.");
+    }
+    setSavingId(null);
+  };
+
+  const seedFaqs = async () => {
+    if (!confirm("기본 FAQ 시드를 DB에 등록할까요? (비어 있을 때만)")) return;
+    setSavingId("faq-seed");
+    setFaqMessage("");
+    try {
+      const res = await fetch("/api/admin/faqs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "seed" }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        faqs?: FaqItem[];
+      };
+      if (!res.ok || !data.ok) {
+        setFaqMessage(
+          data.message ||
+            "시드 등록 실패. Supabase SQL Editor에서 supabase/faqs.sql을 실행해 주세요.",
+        );
+      } else {
+        if (data.faqs?.length) setFaqs(sortFaqs(data.faqs));
+        else await loadAll();
+        setFaqMessage(data.message || "시드 등록이 완료되었습니다.");
+      }
+    } catch {
+      setFaqMessage("시드 등록 요청에 실패했습니다.");
+    }
+    setSavingId(null);
+  };
+
   if (!authed) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-cream px-4">
@@ -359,7 +557,7 @@ export default function AdminPage() {
             관리자 로그인
           </h1>
           <p className="mt-2 text-center text-sm text-muted">
-            {BRAND.name} 주문·회원·후기 관리
+            {BRAND.name} 주문·회원·후기·FAQ 관리
           </p>
           <label className="mt-6 block text-sm font-medium text-foreground">
             비밀번호
@@ -424,11 +622,16 @@ export default function AdminPage() {
       </header>
 
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <StatCard icon={ClipboardList} label="오늘 주문" value={`${stats.todayCount}건`} />
           <StatCard icon={Banknote} label="총 매출액" value={formatPrice(stats.totalSales)} />
           <StatCard icon={Users} label="회원 주문 / 비회원" value={`${stats.memberOrderCount} / ${stats.guestOrderCount}`} />
           <StatCard icon={MessageSquare} label="후기 / 회원수" value={`${stats.reviewCount} / ${stats.memberCount}`} />
+          <StatCard
+            icon={CircleHelp}
+            label="FAQ 게시 / 전체"
+            value={`${stats.faqPublished} / ${stats.faqCount}`}
+          />
         </div>
 
         <div className="mt-6 flex flex-wrap gap-2 border-b border-border pb-3">
@@ -437,6 +640,7 @@ export default function AdminPage() {
               { id: "orders" as const, label: "주문 관리", icon: Package },
               { id: "members" as const, label: "회원 관리", icon: Users },
               { id: "reviews" as const, label: "후기 관리", icon: MessageSquare },
+              { id: "faqs" as const, label: "FAQ 관리", icon: CircleHelp },
             ] as const
           ).map((item) => (
             <button
@@ -746,10 +950,254 @@ export default function AdminPage() {
           </section>
         )}
 
+        {tab === "faqs" && (
+          <section className="mt-4 space-y-4">
+            <div className="border border-border bg-white p-4 sm:p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">
+                    {editingFaqId ? "FAQ 수정" : "FAQ 등록"}
+                  </h2>
+                  <p className="mt-1 text-xs text-muted">
+                    고객센터·홈 FAQ에 노출됩니다. DB 테이블이 없으면{" "}
+                    <code className="rounded bg-warm-beige px-1">supabase/faqs.sql</code>
+                    을 먼저 실행하세요.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingId === "faq-seed"}
+                  onClick={() => void seedFaqs()}
+                  className="h-10 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-warm-beige disabled:opacity-60"
+                >
+                  {savingId === "faq-seed" ? "시드 중..." : "기본 FAQ 시드 등록"}
+                </button>
+              </div>
+
+              <form onSubmit={saveFaq} className="mt-4 grid gap-3">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="block text-xs font-medium text-muted">
+                    카테고리
+                    <select
+                      value={faqForm.category}
+                      onChange={(e) =>
+                        setFaqForm((prev) => ({
+                          ...prev,
+                          category: e.target.value as FaqCategory,
+                        }))
+                      }
+                      className="mt-1 h-11 w-full rounded-lg border border-border bg-cream px-3 text-sm text-foreground"
+                    >
+                      {FAQ_CATEGORY_OPTIONS.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-medium text-muted">
+                    정렬 순서
+                    <input
+                      type="number"
+                      value={faqForm.sortOrder}
+                      onChange={(e) =>
+                        setFaqForm((prev) => ({
+                          ...prev,
+                          sortOrder: Number(e.target.value) || 0,
+                        }))
+                      }
+                      className="mt-1 h-11 w-full rounded-lg border border-border bg-cream px-3 text-sm"
+                    />
+                  </label>
+                  <label className="mt-6 inline-flex items-center gap-2 text-sm text-foreground sm:mt-8">
+                    <input
+                      type="checkbox"
+                      checked={faqForm.published}
+                      onChange={(e) =>
+                        setFaqForm((prev) => ({
+                          ...prev,
+                          published: e.target.checked,
+                        }))
+                      }
+                      className="accent-forest-green"
+                    />
+                    공개 게시
+                  </label>
+                </div>
+                <label className="block text-xs font-medium text-muted">
+                  질문
+                  <input
+                    required
+                    value={faqForm.question}
+                    onChange={(e) =>
+                      setFaqForm((prev) => ({
+                        ...prev,
+                        question: e.target.value,
+                      }))
+                    }
+                    placeholder="예: 배송비는 얼마인가요?"
+                    className="mt-1 h-11 w-full rounded-lg border border-border bg-cream px-3 text-sm"
+                  />
+                </label>
+                <label className="block text-xs font-medium text-muted">
+                  답변
+                  <textarea
+                    required
+                    rows={4}
+                    value={faqForm.answer}
+                    onChange={(e) =>
+                      setFaqForm((prev) => ({
+                        ...prev,
+                        answer: e.target.value,
+                      }))
+                    }
+                    placeholder="고객에게 안내할 답변을 적어 주세요."
+                    className="mt-1 w-full resize-y rounded-lg border border-border bg-cream px-3 py-2.5 text-sm"
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={savingId === (editingFaqId ?? "faq-new")}
+                    className="h-11 rounded-lg bg-forest-green px-4 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    {savingId === (editingFaqId ?? "faq-new")
+                      ? "저장 중..."
+                      : editingFaqId
+                        ? "수정 저장"
+                        : "새 FAQ 등록"}
+                  </button>
+                  {editingFaqId && (
+                    <button
+                      type="button"
+                      onClick={resetFaqForm}
+                      className="h-11 rounded-lg border border-border px-4 text-sm font-semibold"
+                    >
+                      작성 취소
+                    </button>
+                  )}
+                </div>
+                {faqMessage && (
+                  <p className="text-sm text-forest-green">{faqMessage}</p>
+                )}
+              </form>
+            </div>
+
+            <div className="overflow-hidden border border-border bg-white">
+              <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <h2 className="text-base font-bold text-foreground">
+                  FAQ 목록
+                  <span className="ml-2 text-xs font-medium text-muted">
+                    {filteredFaqs.length}/{faqs.length}건
+                  </span>
+                </h2>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <label className="relative block">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                    <input
+                      value={faqQuery}
+                      onChange={(e) => setFaqQuery(e.target.value)}
+                      placeholder="질문·답변 검색"
+                      className="h-10 w-full rounded-lg border border-border bg-cream pl-9 pr-3 text-sm outline-none focus:border-forest-green sm:w-52"
+                    />
+                  </label>
+                  <select
+                    value={faqCategoryFilter}
+                    onChange={(e) =>
+                      setFaqCategoryFilter(
+                        e.target.value as FaqCategory | "all",
+                      )
+                    }
+                    className="h-10 rounded-lg border border-border bg-white px-3 text-sm"
+                  >
+                    <option value="all">전체 카테고리</option>
+                    {FAQ_CATEGORY_OPTIONS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {loading ? (
+                <p className="px-4 py-10 text-center text-sm text-muted">
+                  불러오는 중...
+                </p>
+              ) : filteredFaqs.length === 0 ? (
+                <p className="px-4 py-10 text-center text-sm text-muted">
+                  {faqs.length === 0
+                    ? "등록된 FAQ가 없습니다. 위 폼으로 추가하거나 시드 등록을 눌러 주세요."
+                    : "조건에 맞는 FAQ가 없습니다."}
+                </p>
+              ) : (
+                <div className="divide-y divide-border">
+                  {filteredFaqs.map((item) => (
+                    <article
+                      key={item.id}
+                      className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-forest-green">
+                          {getFaqCategoryLabel(item.category)}
+                          <span className="ml-2 text-muted">
+                            정렬 {item.sortOrder}
+                          </span>
+                          <span
+                            className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              item.published
+                                ? "bg-forest-green/10 text-forest-green"
+                                : "bg-warm-beige text-muted"
+                            }`}
+                          >
+                            {item.published ? "게시" : "비공개"}
+                          </span>
+                        </p>
+                        <p className="mt-1 text-sm font-bold text-foreground">
+                          {item.question}
+                        </p>
+                        <p className="mt-2 text-sm leading-relaxed text-muted">
+                          {item.answer}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={savingId === item.id}
+                          onClick={() => startEditFaq(item)}
+                          className="h-10 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-warm-beige"
+                        >
+                          수정
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingId === item.id}
+                          onClick={() => void toggleFaqPublished(item)}
+                          className="h-10 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-warm-beige disabled:opacity-60"
+                        >
+                          {item.published ? "비공개" : "게시"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingId === item.id}
+                          onClick={() => void deleteFaq(item.id)}
+                          className="h-10 rounded-lg border border-deep-red/30 px-3 text-xs font-semibold text-deep-red hover:bg-deep-red/5 disabled:opacity-60"
+                        >
+                          삭제
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
         <p className="mt-6 flex items-center gap-2 text-xs text-muted">
           <Truck className="h-3.5 w-3.5" />
           입금 대기 {stats.waitingCount}건 · 배송 준비/진행 {stats.preparingCount}
-          건
+          건 · FAQ {stats.faqCount}건
         </p>
       </div>
     </div>

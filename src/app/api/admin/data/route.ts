@@ -12,10 +12,11 @@ export async function GET() {
   }
 
   const supabase = getSupabase();
-  const [ordersRes, profilesRes, reviewsRes] = await Promise.all([
+  const [ordersRes, profilesRes, reviewsRes, faqsRes] = await Promise.all([
     supabase.from("orders").select("*").order("created_at", { ascending: false }),
     supabase.from("profiles").select("*").order("created_at", { ascending: false }),
     supabase.from("reviews").select("*").order("created_at", { ascending: false }),
+    supabase.from("faqs").select("*").order("sort_order", { ascending: true }),
   ]);
 
   if (ordersRes.error) {
@@ -35,11 +36,13 @@ export async function GET() {
     orders: ordersRes.data ?? [],
     profiles: profilesRes.error ? [] : (profilesRes.data ?? []),
     reviews: reviewsRes.error ? [] : (reviewsRes.data ?? []),
+    faqs: faqsRes.error ? [] : (faqsRes.data ?? []),
     warnings: [
       profilesRes.error
         ? `profiles: ${profilesRes.error.message}`
         : null,
       reviewsRes.error ? `reviews: ${reviewsRes.error.message}` : null,
+      faqsRes.error ? `faqs: ${faqsRes.error.message}` : null,
     ].filter(Boolean),
   });
 }

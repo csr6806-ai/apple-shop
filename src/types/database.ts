@@ -46,6 +46,26 @@ export interface ReviewRow {
   created_at: string;
 }
 
+export type FaqCategoryDb =
+  | "shipping"
+  | "order"
+  | "return"
+  | "storage"
+  | "product"
+  | "gift"
+  | "member";
+
+export interface FaqRow {
+  id: string;
+  category: FaqCategoryDb;
+  question: string;
+  answer: string;
+  sort_order: number;
+  published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ProfileRow {
   id: string;
   email: string | null;
@@ -79,6 +99,17 @@ export interface Database {
           created_at?: string;
         };
         Update: Partial<ReviewRow>;
+      };
+      faqs: {
+        Row: FaqRow;
+        Insert: Omit<FaqRow, "id" | "created_at" | "updated_at"> & {
+          id?: string;
+          created_at?: string;
+          updated_at?: string;
+          published?: boolean;
+          sort_order?: number;
+        };
+        Update: Partial<FaqRow>;
       };
     };
   };
