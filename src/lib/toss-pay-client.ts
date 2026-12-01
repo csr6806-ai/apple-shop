@@ -17,6 +17,16 @@ export function isTossPaymentMethod(
   return (TOSS_METHODS as readonly string[]).includes(method);
 }
 
+/** 브라우저에서 토스 클라이언트 키 존재 여부 (시크릿은 서버만 확인) */
+export function isTossClientConfigured(): boolean {
+  return Boolean((process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY || "").trim());
+}
+
+/** 키가 있을 때만 토스 결제창으로 진행 */
+export function shouldUseTossCheckout(method: PaymentMethod): boolean {
+  return isTossPaymentMethod(method) && isTossClientConfigured();
+}
+
 /** Toss legacy payment-window request payload (redirect) */
 export function buildTossRequestPaymentOptions(input: {
   method: TossCheckoutMethod;

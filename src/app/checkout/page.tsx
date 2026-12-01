@@ -43,8 +43,10 @@ import {
   CASH_RECEIPT_HINT,
   NPAY_CARD_COMPANIES,
   isSelectablePaymentMethod,
-  paymentOptions,
+  paymentOrderStatus,
   paymentSubmitLabel,
+  resolvePaymentMode,
+  withEffectivePaymentModes,
 } from "@/data/payments";
 import {
   calcCouponDiscount,
@@ -59,7 +61,9 @@ import {
 } from "@/lib/checkout-validation";
 import {
   buildTossRequestPaymentOptions,
-  isTossPaymentMethod,
+  isTossClientConfigured,
+  shouldUseTossCheckout,
+  type TossCheckoutMethod,
 } from "@/lib/toss-pay-client";
 import { useAuth } from "@/contexts/AuthContext";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -780,8 +784,8 @@ function CheckoutPageInner() {
       }
     }
 
-    // 토스페이먼츠 실결제: Npay 카드·계좌 간편 / 삼성·애플페이 / 카드 / 휴대폰
-    if (isTossPaymentMethod(form.paymentMethod)) {
+    // 토스 키가 있을 때만 PG 결제창 (카드·계좌·Npay·삼성·애플·휴대폰)
+    if (shouldUseTossCheckout(form.paymentMethod)) {
       try {
         const res = await fetch("/api/payments/toss/prepare", {
           method: "POST",
@@ -812,6 +816,8 @@ function CheckoutPageInner() {
         });
         const data = (await res.json()) as {
           ok?: boolean;
+          code?: string;
+          fallback?: string;
           message?: string;
           clientKey?: string;
           customerKey?: string;
@@ -826,7 +832,14 @@ function CheckoutPageInner() {
           successUrl?: string;
           failUrl?: string;
         };
+
+        // 서버에 시크릿 키만 빠진 경우 → 시뮬레이션으로 전환
         if (
+          !res.ok &&
+          (data.code === "TOSS_NOT_CONFIGURED" || data.fallback === "simulation")
+        ) {
+          // fall through to local order insert below
+        } else if (
           !res.ok ||
           !data.ok ||
           !data.clientKey ||
@@ -837,36 +850,36 @@ function CheckoutPageInner() {
         ) {
           setSubmitError(
             data.message ||
-              "토스 결제 준비에 실패했습니다. NEXT_PUBLIC_TOSS_CLIENT_KEY / TOSS_SECRET_KEY를 확인해 주세요.",
+              "토스 결제 준비에 실패했습니다. 키·상점 설정을 확인해 주세요.",
           );
           setSubmitting(false);
           return;
+        } else {
+          sessionStorage.setItem(
+            "apple-shop-last-order",
+            JSON.stringify(orderInfoBase),
+          );
+          clearCheckoutDraft();
+
+          const tossPayments = await loadTossPayments(data.clientKey);
+          const payment = tossPayments.payment({
+            customerKey: data.customerKey,
+          });
+          const request = buildTossRequestPaymentOptions({
+            method: form.paymentMethod as TossCheckoutMethod,
+            amount: data.amount || total,
+            orderId: data.orderId,
+            orderName: data.orderName || itemName,
+            customerName: data.customerName,
+            customerEmail: data.customerEmail,
+            customerMobilePhone: data.customerMobilePhone,
+            cardInstallment: data.cardInstallment,
+            successUrl: data.successUrl,
+            failUrl: data.failUrl,
+          });
+          await payment.requestPayment(request as never);
+          return;
         }
-
-        sessionStorage.setItem(
-          "apple-shop-last-order",
-          JSON.stringify(orderInfoBase),
-        );
-        clearCheckoutDraft();
-
-        const tossPayments = await loadTossPayments(data.clientKey);
-        const payment = tossPayments.payment({
-          customerKey: data.customerKey,
-        });
-        const request = buildTossRequestPaymentOptions({
-          method: form.paymentMethod,
-          amount: data.amount || total,
-          orderId: data.orderId,
-          orderName: data.orderName || itemName,
-          customerName: data.customerName,
-          customerEmail: data.customerEmail,
-          customerMobilePhone: data.customerMobilePhone,
-          cardInstallment: data.cardInstallment,
-          successUrl: data.successUrl,
-          failUrl: data.failUrl,
-        });
-        await payment.requestPayment(request as never);
-        return;
       } catch (err) {
         const msg =
           err instanceof Error
@@ -880,7 +893,15 @@ function CheckoutPageInner() {
       }
     }
 
-    // 무통장입금 · 네이버페이 머니(시뮬레이션) · 기타 레거시
+    // 무통장(입금대기) · Npay 머니 · 토스 키 없을 때 PG 수단 시뮬레이션
+    const effectiveMode = resolvePaymentMode(form.paymentMethod, false);
+    const orderStatus = paymentOrderStatus(form.paymentMethod, effectiveMode);
+    const simMemo =
+      effectiveMode === "sim"
+        ? `시뮬레이션결제:${paymentSubmitLabel(form.paymentMethod, { mode: "real" })}`
+        : null;
+    const finalMemo = [memoJoined, simMemo].filter(Boolean).join(" / ");
+
     const { error } = await getSupabase().from("orders").insert([
       {
         order_number: orderNumber,
@@ -892,11 +913,11 @@ function CheckoutPageInner() {
         zip_code: form.zipCode.trim(),
         address: form.address.trim(),
         address_detail: form.addressDetail.trim() || null,
-        delivery_memo: memoJoined || null,
+        delivery_memo: finalMemo || null,
         items: orderItems,
         total_amount: total,
         payment_method: form.paymentMethod,
-        status: form.paymentMethod === "bank" ? "입금대기" : "결제완료",
+        status: orderStatus,
         tracking_number: null,
       },
     ]);
@@ -943,8 +964,11 @@ function CheckoutPageInner() {
     );
   }
 
-  const simplePay = paymentOptions.filter((o) => o.group === "간편결제");
-  const normalPay = paymentOptions.filter((o) => o.group === "일반결제");
+  const tossReady = isTossClientConfigured();
+  const visiblePayments = withEffectivePaymentModes(tossReady);
+  const selectedPayMode = resolvePaymentMode(form.paymentMethod, tossReady);
+  const simplePay = visiblePayments.filter((o) => o.group === "간편결제");
+  const normalPay = visiblePayments.filter((o) => o.group === "일반결제");
 
   return (
     <div className="bg-cream pb-28 pt-6 sm:pb-16 sm:pt-10">
@@ -969,6 +993,29 @@ function CheckoutPageInner() {
           {CHECKOUT_TEST_DEFAULTS.ordererPhone} ·{" "}
           {CHECKOUT_TEST_DEFAULTS.addressDetail})
         </div>
+        {!tossReady && (
+          <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950 sm:text-sm">
+            토스페이먼츠 키가 없어 PG 수단(카드·계좌·삼성페이·애플페이·휴대폰·카드
+            간편결제)은 <strong>시뮬레이션 주문</strong>으로 완료됩니다. 무통장은
+            입금대기로 접수됩니다. 실결제창을 쓰려면{" "}
+            <code className="rounded bg-white/80 px-1">.env.local</code>에{" "}
+            <code className="rounded bg-white/80 px-1">
+              NEXT_PUBLIC_TOSS_CLIENT_KEY
+            </code>
+            ·
+            <code className="rounded bg-white/80 px-1">TOSS_SECRET_KEY</code>를
+            넣고 개발 서버를 재시작하세요. (
+            <a
+              href="https://developers.tosspayments.com"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold underline"
+            >
+              developers.tosspayments.com
+            </a>
+            )
+          </div>
+        )}
 
         <ol className="mt-5 grid grid-cols-4 gap-2">
           {CHECKOUT_STEPS.map((step, index) => {
@@ -1613,44 +1660,81 @@ function CheckoutPageInner() {
                     </p>
                   )}
                   <p className="mt-2 text-xs text-muted">
-                    일반결제 신용/체크카드 창이 열립니다. 카드 정보는 PG 창에서
-                    입력됩니다.
+                    {selectedPayMode === "real"
+                      ? "일반결제 신용/체크카드 창이 열립니다. 카드 정보는 PG 창에서 입력됩니다."
+                      : "토스 키 미설정 상태라 카드 결제창 없이 테스트 주문으로 완료됩니다."}
                   </p>
                 </div>
               )}
 
               {form.paymentMethod === "naverpay" && (
-                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-                  등록 카드로 Npay 비밀번호 결제합니다. 등록 가능 카드사:{" "}
-                  {NPAY_CARD_COMPANIES}.
+                <p
+                  className={`mt-4 rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                    selectedPayMode === "real"
+                      ? "bg-forest-green/10 text-foreground"
+                      : "bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  {selectedPayMode === "real"
+                    ? `등록 카드로 Npay 비밀번호 결제합니다. 등록 가능 카드사: ${NPAY_CARD_COMPANIES}.`
+                    : "카드 간편결제는 토스 키 설정 후 실결제창이 열립니다. 지금은 시뮬레이션으로 주문이 완료됩니다."}
                 </p>
               )}
               {form.paymentMethod === "account" && (
-                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-                  등록 계좌에서 바로 출금됩니다. {CASH_RECEIPT_HINT}
+                <p
+                  className={`mt-4 rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                    selectedPayMode === "real"
+                      ? "bg-forest-green/10 text-foreground"
+                      : "bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  {selectedPayMode === "real"
+                    ? `등록 계좌에서 바로 출금됩니다. ${CASH_RECEIPT_HINT}`
+                    : `계좌 간편결제는 토스 키 설정 후 실결제됩니다. 지금은 시뮬레이션입니다. ${CASH_RECEIPT_HINT}`}
                 </p>
               )}
               {form.paymentMethod === "samsungpay" && (
-                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-                  일반결제 삼성페이 자체창으로 이동합니다. 갤럭시·삼성페이 앱 환경에서
-                  이용하세요.
+                <p
+                  className={`mt-4 rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                    selectedPayMode === "real"
+                      ? "bg-forest-green/10 text-foreground"
+                      : "bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  {selectedPayMode === "real"
+                    ? "일반결제 삼성페이 자체창으로 이동합니다. 갤럭시·삼성페이 앱 환경에서 이용하세요."
+                    : "삼성페이는 토스 키 설정 후 실결제창이 열립니다. 지금은 시뮬레이션으로 완료됩니다."}
                 </p>
               )}
               {form.paymentMethod === "applepay" && (
-                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-                  일반결제 애플페이입니다. Safari·iOS·Apple 기기에 등록된 국내 카드로
-                  결제할 수 있습니다. 미지원 환경에서는 결제창에서 오류가 날 수 있습니다.
+                <p
+                  className={`mt-4 rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                    selectedPayMode === "real"
+                      ? "bg-forest-green/10 text-foreground"
+                      : "bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  {selectedPayMode === "real"
+                    ? "일반결제 애플페이입니다. Safari·iOS·Apple 기기에 등록된 국내 카드로 결제할 수 있습니다."
+                    : "애플페이는 토스 키 설정 후 Safari/iOS에서 실결제됩니다. 지금은 시뮬레이션입니다."}
                 </p>
               )}
               {form.paymentMethod === "phone" && (
-                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-                  휴대폰 소액결제 창으로 이동합니다. 통신사·요금제에 따라 한도가 다를 수
-                  있습니다.
+                <p
+                  className={`mt-4 rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                    selectedPayMode === "real"
+                      ? "bg-forest-green/10 text-foreground"
+                      : "bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  {selectedPayMode === "real"
+                    ? "휴대폰 소액결제 창으로 이동합니다. 통신사·요금제에 따라 한도가 다를 수 있습니다."
+                    : "휴대폰 결제는 토스 키 설정 후 실결제됩니다. 지금은 시뮬레이션으로 완료됩니다."}
                 </p>
               )}
               {form.paymentMethod === "npay_money" && (
                 <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
-                  Npay 머니 충전결제는 Npay 가맹 전용이라 현재는 시뮬레이션으로 주문이
+                  Npay 머니 충전결제는 Npay 가맹 전용이라 시뮬레이션으로 주문이
                   완료됩니다. {CASH_RECEIPT_HINT}
                 </p>
               )}
@@ -1875,7 +1959,7 @@ function CheckoutPageInner() {
                 <dt>결제 수단</dt>
                 <dd>
                   {
-                    paymentOptions.find((p) => p.id === form.paymentMethod)
+                    visiblePayments.find((p) => p.id === form.paymentMethod)
                       ?.label
                   }
                 </dd>
@@ -1897,17 +1981,20 @@ function CheckoutPageInner() {
               className="mt-6 hidden h-12 w-full items-center justify-center rounded-lg bg-deep-red text-sm font-semibold text-white transition-colors hover:bg-deep-red-dark disabled:cursor-not-allowed disabled:opacity-60 lg:flex"
             >
               {submitting
-                ? "결제 창 연결 중..."
+                ? selectedPayMode === "real"
+                  ? "결제 창 연결 중..."
+                  : "주문 처리 중..."
                 : paymentSubmitLabel(form.paymentMethod, {
                     gift: giftMode,
                     totalLabel: formatPrice(total),
+                    mode: selectedPayMode,
                   })}
             </button>
             <p className="mt-3 hidden text-center text-xs text-muted lg:block">
-              {form.paymentMethod === "npay_money"
-                ? "네이버페이 머니는 시뮬레이션 주문입니다."
-                : form.paymentMethod === "bank"
-                  ? "입금 확인 후 발송됩니다. (영업일 2일 내)"
+              {selectedPayMode === "deposit"
+                ? "입금 확인 후 발송됩니다. (영업일 2일 내)"
+                : selectedPayMode === "sim"
+                  ? "선택한 수단은 현재 시뮬레이션으로 주문이 완료됩니다."
                   : "선택하신 수단으로 결제창이 열립니다."}
             </p>
           </aside>
@@ -1929,9 +2016,12 @@ function CheckoutPageInner() {
                 className="flex h-12 min-w-[9.5rem] items-center justify-center rounded-lg bg-deep-red px-5 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {submitting
-                  ? "연결 중..."
+                  ? selectedPayMode === "real"
+                    ? "연결 중..."
+                    : "처리 중..."
                   : paymentSubmitLabel(form.paymentMethod, {
                       gift: giftMode,
+                      mode: selectedPayMode,
                     })}
               </button>
             </div>

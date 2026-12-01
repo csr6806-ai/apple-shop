@@ -131,12 +131,66 @@ export function isSelectablePaymentMethod(method: string): boolean {
   return paymentOptions.some((o) => o.id === method);
 }
 
+/**
+ * 토스 키 유무에 따라 실제 동작 모드를 결정합니다.
+ * - deposit: 무통장 (항상 입금대기)
+ * - sim: PG 키 없거나 Npay 머니 등 전용 수단
+ * - real: 토스 키가 있을 때만 PG 결제창
+ */
+export function resolvePaymentMode(
+  method: PaymentMethod,
+  tossConfigured: boolean,
+): "real" | "sim" | "deposit" {
+  const base = paymentOptions.find((o) => o.id === method)?.mode;
+  if (base === "deposit") return "deposit";
+  if (base === "sim") return "sim";
+  if (base === "real") return tossConfigured ? "real" : "sim";
+  return "sim";
+}
+
+export function withEffectivePaymentModes(
+  tossConfigured: boolean,
+): PaymentOption[] {
+  return paymentOptions.map((option) => {
+    const mode = resolvePaymentMode(option.id, tossConfigured);
+    if (mode === option.mode) return option;
+    if (mode === "sim") {
+      return {
+        ...option,
+        mode,
+        badge: "시뮬레이션",
+        desc: `${option.desc.replace(/\(.*?\)/g, "").trim()} · 토스 키 미설정 시 테스트 주문`,
+      };
+    }
+    return { ...option, mode };
+  });
+}
+
+export function paymentOrderStatus(
+  method: PaymentMethod,
+  mode: "real" | "sim" | "deposit",
+): "입금대기" | "결제완료" {
+  if (mode === "deposit" || method === "bank") return "입금대기";
+  return "결제완료";
+}
+
 export function paymentSubmitLabel(
   method: PaymentMethod,
-  opts?: { gift?: boolean; totalLabel?: string },
+  opts?: {
+    gift?: boolean;
+    totalLabel?: string;
+    mode?: "real" | "sim" | "deposit";
+  },
 ): string {
   const gift = opts?.gift;
   const amount = opts?.totalLabel;
+  const mode = opts?.mode;
+  if (mode === "sim") {
+    return gift ? "선물 테스트 주문 완료" : "테스트 주문 완료하기";
+  }
+  if (mode === "deposit" || method === "bank") {
+    return gift ? "선물 주문 접수 (입금대기)" : "주문 접수 (입금대기)";
+  }
   switch (method) {
     case "naverpay":
       return gift ? "카드 간편결제로 선물 결제" : "카드 간편결제";
@@ -158,8 +212,6 @@ export function paymentSubmitLabel(
           : "카드 결제하기";
     case "phone":
       return gift ? "휴대폰으로 선물 결제" : "휴대폰으로 결제";
-    case "bank":
-      return gift ? "선물 주문 접수 (입금대기)" : "주문 접수 (입금대기)";
     default:
       return gift ? "선물 결제하기" : amount ? `${amount} 결제하기` : "결제하기";
   }

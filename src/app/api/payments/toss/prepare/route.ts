@@ -36,8 +36,10 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
+        code: "TOSS_NOT_CONFIGURED",
+        fallback: "simulation",
         message:
-          "토스페이먼츠 키가 없습니다. NEXT_PUBLIC_TOSS_CLIENT_KEY / TOSS_SECRET_KEY를 설정해 주세요. (developers.tosspayments.com)",
+          "토스페이먼츠 키가 없어 시뮬레이션으로 전환합니다. .env.local에 NEXT_PUBLIC_TOSS_CLIENT_KEY / TOSS_SECRET_KEY를 넣으면 실결제창이 열립니다.",
       },
       { status: 503 },
     );
