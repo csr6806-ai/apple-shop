@@ -18,6 +18,10 @@ import {
   localSignUp,
   localUpdateProfile,
 } from "@/lib/auth-local";
+import {
+  getAppAuthCallbackUrl,
+  OAUTH_PROVIDER_NOTES,
+} from "@/lib/auth-oauth";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { UserProfile } from "@/types/auth";
 
@@ -255,7 +259,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const getRedirectTo = () => {
     if (typeof window === "undefined") return undefined;
-    return `${window.location.origin}/auth/callback`;
+    return getAppAuthCallbackUrl(window.location.origin);
   };
 
   const signInWithKakao = useCallback(async () => {
@@ -267,13 +271,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
     const { error } = await getSupabase().auth.signInWithOAuth({
-      provider: "kakao",
+      provider: OAUTH_PROVIDER_NOTES.kakao.supabaseProvider,
       options: {
         redirectTo: getRedirectTo(),
         queryParams: { prompt: "login" },
       },
     });
-    if (error) return { ok: false, message: error.message };
+    if (error) {
+      return {
+        ok: false,
+        message:
+          error.message.includes("provider is not enabled")
+            ? "카카오 Provider가 꺼져 있습니다. Supabase → Authentication → Providers에서 Kakao를 활성화하고 Client ID/Secret을 등록해 주세요."
+            : error.message,
+      };
+    }
     return { ok: true };
   }, []);
 
@@ -285,10 +297,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "네이버 로그인은 Supabase 연동 후 사용 가능합니다. .env.local 에 프로젝트 키를 설정해 주세요.",
       };
     }
-    // Supabase Authentication → Providers에서 Naver를 활성화해야 합니다.
+    // 네이버는 내장 Provider가 없어 Custom OAuth(custom:naver)를 사용합니다.
     const { error } = await getSupabase().auth.signInWithOAuth({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      provider: "naver" as any,
+      provider: OAUTH_PROVIDER_NOTES.naver.supabaseProvider as any,
       options: { redirectTo: getRedirectTo() },
     });
 
@@ -296,7 +308,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return {
         ok: false,
         message:
-          "네이버 로그인 설정이 필요합니다. Supabase Authentication → Providers에서 Naver를 활성화해 주세요.",
+          error.message.includes("provider") || error.message.includes("Unsupported")
+            ? "네이버 Custom Provider 설정이 필요합니다. Authentication → Custom Providers에서 identifier `naver`를 등록해 주세요."
+            : error.message,
       };
     }
     return { ok: true };

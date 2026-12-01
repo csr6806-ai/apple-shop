@@ -58,7 +58,14 @@ create table if not exists public.reviews (
 
 create index if not exists reviews_created_at_idx on public.reviews (created_at desc);
 
--- 4) RLS
+-- 4) 테이블 권한 (anon/authenticated) — RLS와 별도로 필수
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update on public.orders to anon, authenticated;
+grant select, insert on public.reviews to anon, authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
+
+-- 5) RLS
 alter table public.profiles enable row level security;
 alter table public.orders enable row level security;
 alter table public.reviews enable row level security;
@@ -115,23 +122,51 @@ create policy "reviews_select_public"
   to anon, authenticated
   using (true);
 
--- 5) 신규 가입 시 profiles 자동 생성 (선택)
+-- 6) 신규 가입/소셜 로그인 시 profiles 자동 생성
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer set search_path = public
 as $$
+declare
+  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  provider_name text := coalesce(
+    new.raw_app_meta_data->>'provider',
+    meta->>'provider',
+    'email'
+  );
+  display_name text := coalesce(
+    meta->>'name',
+    meta->>'full_name',
+    meta->>'nickname',
+    '회원'
+  );
+  login_value text := coalesce(
+    meta->>'login_id',
+    new.email,
+    provider_name || '_' || left(new.id::text, 8)
+  );
 begin
+  -- custom:naver → naver 로 정규화
+  if provider_name like 'custom:%' then
+    provider_name := split_part(provider_name, ':', 2);
+  end if;
+
   insert into public.profiles (id, email, login_id, name, phone, provider)
   values (
     new.id,
     new.email,
-    coalesce(new.raw_user_meta_data->>'login_id', new.email),
-    coalesce(new.raw_user_meta_data->>'name', '회원'),
-    coalesce(new.raw_user_meta_data->>'phone', ''),
-    coalesce(new.raw_user_meta_data->>'provider', 'email')
+    login_value,
+    display_name,
+    coalesce(meta->>'phone', ''),
+    provider_name
   )
-  on conflict (id) do nothing;
+  on conflict (id) do update set
+    email = excluded.email,
+    name = coalesce(nullif(excluded.name, ''), public.profiles.name),
+    phone = coalesce(nullif(excluded.phone, ''), public.profiles.phone),
+    provider = excluded.provider,
+    updated_at = now();
   return new;
 end;
 $$;

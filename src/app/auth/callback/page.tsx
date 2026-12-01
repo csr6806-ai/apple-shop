@@ -32,17 +32,24 @@ function AuthCallbackInner() {
 
         if (data.user) {
           const meta = data.user.user_metadata ?? {};
-          const provider =
-            data.user.app_metadata?.provider === "kakao"
-              ? "kakao"
-              : data.user.app_metadata?.provider === "naver"
-                ? "naver"
-                : "email";
+          const rawProvider = String(
+            data.user.app_metadata?.provider || meta.provider || "email",
+          );
+          const provider = (
+            rawProvider.startsWith("custom:")
+              ? rawProvider.slice("custom:".length)
+              : rawProvider
+          ) as "kakao" | "naver" | "email";
 
           await supabase.from("profiles").upsert({
             id: data.user.id,
             email: data.user.email,
-            name: meta.name || meta.full_name || meta.nickname || "소셜회원",
+            name:
+              meta.name ||
+              meta.full_name ||
+              meta.nickname ||
+              meta.preferred_username ||
+              "소셜회원",
             phone: meta.phone || "",
             login_id:
               meta.login_id ||
