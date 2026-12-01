@@ -1,8 +1,32 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { cultivationSteps } from "@/data/content";
 
 export default function Cultivation() {
+  const ref = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setVisible(true);
+      },
+      { threshold: 0.2 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <section className="bg-warm-beige/50 py-16 sm:py-20">
+    <section
+      ref={ref}
+      className={`bg-warm-beige/50 py-16 sm:py-20 transition-all duration-700 ${
+        visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+      }`}
+    >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl">
           <p className="text-sm font-semibold tracking-wide text-forest-green">
@@ -17,10 +41,15 @@ export default function Cultivation() {
         </div>
 
         <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {cultivationSteps.map((item) => (
+          {cultivationSteps.map((item, index) => (
             <li
               key={item.step}
-              className="border border-border bg-white p-5 transition-shadow hover:shadow-md"
+              className={`border border-border bg-white p-5 transition-all duration-500 hover:shadow-md ${
+                visible
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 translate-y-3"
+              }`}
+              style={{ transitionDelay: visible ? `${index * 90}ms` : "0ms" }}
             >
               <span className="text-xs font-bold tracking-wider text-deep-red">
                 {item.step}

@@ -44,6 +44,25 @@ export default function SupportPage() {
           </p>
 
           <SupportQuickActions />
+
+          <div className="mt-6 flex flex-wrap gap-2">
+            {(
+              [
+                ["shipping", "배송"],
+                ["order", "결제·주문"],
+                ["return", "교환·환불"],
+                ["gift", "선물"],
+              ] as const
+            ).map(([id, label]) => (
+              <Link
+                key={id}
+                href={`/support/faq?cat=${id}`}
+                className="inline-flex h-9 items-center rounded-full border border-border bg-cream px-3.5 text-xs font-semibold text-foreground hover:bg-warm-beige"
+              >
+                {label} FAQ
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 

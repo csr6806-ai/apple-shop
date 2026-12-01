@@ -1165,7 +1165,7 @@ export default function AdminPage() {
                   <p className="mt-1 text-xs text-muted">
                     고객센터·홈 FAQ에 노출됩니다. DB 테이블이 없으면{" "}
                     <code className="rounded bg-warm-beige px-1">supabase/faqs.sql</code>
-                    을 먼저 실행하세요.
+                    을 먼저 실행하세요. 정렬 숫자가 작을수록 위에 표시됩니다.
                   </p>
                 </div>
                 <button

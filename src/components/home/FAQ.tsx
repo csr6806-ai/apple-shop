@@ -218,7 +218,14 @@ function FAQInner({
                     <button
                       id={buttonId}
                       type="button"
-                      onClick={() => setOpenId(isOpen ? null : item.id)}
+                      onClick={() => {
+                        const next = isOpen ? null : item.id;
+                        setOpenId(next);
+                        const url = `${window.location.pathname}${window.location.search}${
+                          next ? `#${next}` : ""
+                        }`;
+                        window.history.replaceState(null, "", url);
+                      }}
                       onKeyDown={(e) => {
                         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
                         e.preventDefault();

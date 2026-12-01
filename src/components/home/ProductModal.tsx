@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { Product } from "@/types";
 import { canAddToCart, formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useCompareStore } from "@/store/compareStore";
 import { useToastStore } from "@/store/toastStore";
 
 interface ProductModalProps {
@@ -18,6 +19,8 @@ export default function ProductModal({ product, onClose }: ProductModalProps) {
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
   const showToast = useToastStore((s) => s.show);
+  const toggleCompare = useCompareStore((s) => s.toggle);
+  const comparing = useCompareStore((s) => s.has(product.id));
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -164,6 +167,28 @@ export default function ProductModal({ product, onClose }: ProductModalProps) {
                 장바구니 담기 · {formatPrice(product.price * quantity)}
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                const was = comparing;
+                const result = toggleCompare(product.id);
+                if (!result.ok) {
+                  showToast(result.message || "비교에 실패했습니다");
+                  return;
+                }
+                showToast(
+                  was ? "비교함에서 제거했습니다" : "비교함에 담았습니다",
+                  was ? null : { label: "비교표", href: "/compare" },
+                );
+              }}
+              className={`mt-3 hidden h-10 w-full items-center justify-center rounded-lg text-sm font-semibold sm:flex ${
+                comparing
+                  ? "bg-forest-green/10 text-forest-green"
+                  : "border border-border text-muted hover:bg-warm-beige"
+              }`}
+            >
+              {comparing ? "비교 중 · 빼기" : "비교함에 담기"}
+            </button>
             <div className="h-24 sm:hidden" />
           </div>
         </div>

@@ -1219,19 +1219,35 @@ function CheckoutPageInner() {
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {recentAddresses.map((addr) => (
-                      <button
+                      <span
                         key={addr.key}
-                        type="button"
-                        onClick={() => applyRecentAddress(addr)}
-                        className="max-w-full rounded-full border border-border bg-cream px-3 py-1.5 text-left text-xs text-foreground transition-colors hover:border-forest-green hover:bg-forest-green/5"
+                        className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-cream pl-3 pr-1 py-1 text-left text-xs text-foreground"
                       >
-                        <span className="font-semibold">{addr.recipientName}</span>
-                        <span className="text-muted">
-                          {" · "}
-                          {addr.address}
-                          {addr.addressDetail ? ` ${addr.addressDetail}` : ""}
-                        </span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => applyRecentAddress(addr)}
+                          className="min-w-0 truncate text-left transition-colors hover:text-forest-green"
+                        >
+                          <span className="font-semibold">{addr.recipientName}</span>
+                          <span className="text-muted">
+                            {" · "}
+                            {addr.address}
+                            {addr.addressDetail ? ` ${addr.addressDetail}` : ""}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="최근 배송지에서 제거"
+                          onClick={() =>
+                            setRecentAddresses((prev) =>
+                              prev.filter((a) => a.key !== addr.key),
+                            )
+                          }
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white hover:text-deep-red"
+                        >
+                          ×
+                        </button>
+                      </span>
                     ))}
                   </div>
                 </div>

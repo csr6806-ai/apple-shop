@@ -178,7 +178,14 @@ function LoginForm() {
                 onChange={(e) => setRememberId(e.target.checked)}
                 className="accent-forest-green"
               />
-              아이디 저장
+              <span>
+                아이디 저장
+                {rememberId && loginId ? (
+                  <span className="ml-1 text-xs text-muted">
+                    ({loginId.length > 12 ? `${loginId.slice(0, 12)}…` : loginId})
+                  </span>
+                ) : null}
+              </span>
             </label>
             <button
               type="button"

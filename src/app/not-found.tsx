@@ -38,6 +38,12 @@ export default function NotFound() {
           >
             고객센터
           </Link>
+          <Link
+            href="/gifts"
+            className="inline-flex h-11 items-center rounded-lg border border-border bg-white px-5 text-sm font-semibold"
+          >
+            선물추천
+          </Link>
         </div>
       </div>
 

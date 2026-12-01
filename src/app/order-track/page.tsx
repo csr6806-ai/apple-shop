@@ -139,6 +139,26 @@ function OrderTrackPageInner() {
           </Link>
           에서도 조회 가능합니다.
         </p>
+        <div className="mt-4 flex flex-wrap gap-2 text-xs">
+          <Link
+            href="/support/faq#shipping-time"
+            className="rounded-full border border-border bg-white px-3 py-1.5 font-semibold text-foreground hover:bg-warm-beige"
+          >
+            배송 기간 FAQ
+          </Link>
+          <Link
+            href="/support/faq#shipping-fee"
+            className="rounded-full border border-border bg-white px-3 py-1.5 font-semibold text-foreground hover:bg-warm-beige"
+          >
+            배송비 FAQ
+          </Link>
+          <Link
+            href="/support/inquiry"
+            className="rounded-full border border-border bg-white px-3 py-1.5 font-semibold text-foreground hover:bg-warm-beige"
+          >
+            이메일 문의
+          </Link>
+        </div>
 
         <form
           onSubmit={handleSubmit}
