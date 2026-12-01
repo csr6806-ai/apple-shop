@@ -85,6 +85,18 @@ export default function Footer() {
               주문조회
             </Link>
             <Link
+              href="/compare"
+              className="text-white/70 underline-offset-2 hover:underline"
+            >
+              상품 비교
+            </Link>
+            <Link
+              href="/wishlist"
+              className="text-white/70 underline-offset-2 hover:underline"
+            >
+              찜 목록
+            </Link>
+            <Link
               href="/support"
               className="text-white/70 underline-offset-2 hover:underline"
             >

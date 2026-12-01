@@ -34,6 +34,7 @@ function LoginForm() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [resetting, setResetting] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
 
   useEffect(() => {
     try {
@@ -142,6 +143,8 @@ function LoginForm() {
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onKeyUp={(e) => setCapsLockOn(e.getModifierState("CapsLock"))}
+                onKeyDown={(e) => setCapsLockOn(e.getModifierState("CapsLock"))}
                 autoComplete="current-password"
                 placeholder="비밀번호"
                 className="w-full rounded-lg border border-border bg-cream px-3 py-3 pr-12 outline-none focus:border-forest-green focus-visible:ring-2 focus-visible:ring-forest-green/30"
@@ -160,6 +163,11 @@ function LoginForm() {
                 )}
               </button>
             </span>
+            {capsLockOn && (
+              <span className="mt-1.5 block text-xs font-medium text-amber-800" role="status">
+                Caps Lock이 켜져 있습니다
+              </span>
+            )}
           </label>
 
           <div className="flex items-center justify-between gap-3 text-sm">
@@ -247,14 +255,14 @@ function LoginForm() {
           <button
             type="button"
             onClick={handleKakao}
-            className="flex h-12 items-center justify-center rounded-lg bg-[#FEE500] text-sm font-semibold text-[#191919]"
+            className="flex h-12 items-center justify-center rounded-lg bg-[#FEE500] text-sm font-semibold text-[#191919] outline-none focus-visible:ring-2 focus-visible:ring-forest-green focus-visible:ring-offset-2"
           >
             카카오로 시작하기
           </button>
           <button
             type="button"
             onClick={handleNaver}
-            className="flex h-12 items-center justify-center rounded-lg bg-[#03C75A] text-sm font-semibold text-white"
+            className="flex h-12 items-center justify-center rounded-lg bg-[#03C75A] text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-forest-green focus-visible:ring-offset-2"
           >
             네이버로 시작하기
           </button>

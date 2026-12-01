@@ -36,6 +36,10 @@ export default function AnnouncementBar() {
           <Link href="/products" className="underline underline-offset-2">
             사과 쇼핑하기
           </Link>
+          <span className="opacity-80"> · </span>
+          <Link href="/gifts" className="underline underline-offset-2">
+            선물세트
+          </Link>
         </p>
       </div>
       <button

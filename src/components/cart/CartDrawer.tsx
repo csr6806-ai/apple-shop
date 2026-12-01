@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CartAddPanel from "@/components/cart/CartAddPanel";
 import CartSwipeRow from "@/components/cart/CartSwipeRow";
 import {
@@ -36,6 +36,14 @@ export default function CartDrawer() {
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [pendingClear, setPendingClear] = useState(false);
   const [pendingRemoveSelected, setPendingRemoveSelected] = useState(false);
+  const qtyLockUntil = useRef(0);
+
+  const bumpQuantity = (productId: string, next: number) => {
+    const now = Date.now();
+    if (now < qtyLockUntil.current) return;
+    qtyLockUntil.current = now + 220;
+    updateQuantity(productId, next);
+  };
 
   const toastUndo = (snapshot: CartItem[], label: string) => {
     showToast(label, {
@@ -401,7 +409,7 @@ export default function CartDrawer() {
                           type="button"
                           aria-label="수량 감소"
                           onClick={() =>
-                            updateQuantity(
+                            bumpQuantity(
                               item.product.id,
                               item.quantity - 1,
                             )
@@ -454,7 +462,7 @@ export default function CartDrawer() {
                           type="button"
                           aria-label="수량 증가"
                           onClick={() =>
-                            updateQuantity(
+                            bumpQuantity(
                               item.product.id,
                               item.quantity + 1,
                             )

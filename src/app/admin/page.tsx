@@ -178,6 +178,20 @@ export default function AdminPage() {
   const stats = useMemo(() => {
     const todayOrders = orders.filter((o) => isToday(o.created_at));
     const memberOrders = orders.filter((o) => Boolean(o.user_id));
+    const dayCounts: number[] = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const day = new Date();
+      day.setHours(0, 0, 0, 0);
+      day.setDate(day.getDate() - i);
+      const next = new Date(day);
+      next.setDate(next.getDate() + 1);
+      dayCounts.push(
+        orders.filter((o) => {
+          const t = new Date(o.created_at).getTime();
+          return t >= day.getTime() && t < next.getTime();
+        }).length,
+      );
+    }
     return {
       todayCount: todayOrders.length,
       totalSales: orders.reduce((sum, o) => sum + o.total_amount, 0),
@@ -191,6 +205,7 @@ export default function AdminPage() {
       reviewCount: reviews.length,
       faqCount: faqs.length,
       faqPublished: faqs.filter((f) => f.published).length,
+      last7Days: dayCounts,
     };
   }, [orders, profiles, reviews, faqs]);
 
@@ -669,7 +684,12 @@ export default function AdminPage() {
 
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <StatCard icon={ClipboardList} label="오늘 주문" value={`${stats.todayCount}건`} />
+          <StatCard
+            icon={ClipboardList}
+            label="오늘 주문"
+            value={`${stats.todayCount}건`}
+            spark={stats.last7Days}
+          />
           <StatCard icon={Banknote} label="총 매출액" value={formatPrice(stats.totalSales)} />
           <StatCard icon={Users} label="회원 주문 / 비회원" value={`${stats.memberOrderCount} / ${stats.guestOrderCount}`} />
           <StatCard icon={MessageSquare} label="후기 / 회원수" value={`${stats.reviewCount} / ${stats.memberCount}`} />
@@ -1356,11 +1376,14 @@ function StatCard({
   icon: Icon,
   label,
   value,
+  spark,
 }: {
   icon: typeof Package;
   label: string;
   value: string;
+  spark?: number[];
 }) {
+  const max = spark ? Math.max(1, ...spark) : 1;
   return (
     <div className="border border-border bg-white p-4">
       <div className="flex items-center gap-2 text-muted">
@@ -1368,6 +1391,21 @@ function StatCard({
         <span className="text-xs font-medium">{label}</span>
       </div>
       <p className="mt-2 text-xl font-bold text-foreground">{value}</p>
+      {spark && (
+        <div
+          className="mt-3 flex h-8 items-end gap-0.5"
+          aria-label="최근 7일 주문 수"
+          title="최근 7일 주문"
+        >
+          {spark.map((n, i) => (
+            <span
+              key={i}
+              className="flex-1 rounded-sm bg-forest-green/70"
+              style={{ height: `${Math.max(12, (n / max) * 100)}%` }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

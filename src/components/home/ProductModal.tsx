@@ -109,6 +109,9 @@ export default function ProductModal({ product, onClose }: ProductModalProps) {
             <p className="mt-4 text-2xl font-bold text-deep-red">
               {formatPrice(product.price)}
             </p>
+            <p className="mt-2 hidden text-[11px] text-muted sm:block">
+              Esc로 닫기 · ↑↓로 수량 조절
+            </p>
 
             <dl className="mt-6 grid gap-3 rounded-xl bg-warm-beige/70 p-4 text-sm sm:grid-cols-2">
               <div>

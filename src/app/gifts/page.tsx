@@ -46,7 +46,7 @@ export default function GiftsPage() {
           가능합니다. 「선물로 주문」을 누르면 선물 주문서가 바로 열립니다.
         </p>
 
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div className="sticky top-14 z-10 -mx-1 mt-6 flex flex-wrap gap-2 bg-cream/95 px-1 py-2 backdrop-blur-md sm:top-16">
           <button
             type="button"
             onClick={() => setOccasion("all")}

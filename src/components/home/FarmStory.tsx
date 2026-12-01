@@ -1,10 +1,35 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { BRAND } from "@/data/brand";
 
 export default function FarmStory() {
+  const ref = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setVisible(true);
+      },
+      { threshold: 0.18 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <section id="farm" className="scroll-mt-20 bg-cream py-16 sm:py-20">
+    <section
+      id="farm"
+      ref={ref}
+      className={`scroll-mt-20 bg-cream py-16 sm:py-20 transition-all duration-700 ${
+        visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+      }`}
+    >
       <div
         id="story"
         className="mx-auto grid max-w-6xl scroll-mt-20 items-center gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:gap-14"
@@ -14,12 +39,18 @@ export default function FarmStory() {
             src="https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=1000&q=80"
             alt="부부워커 사과 과수원에서 나무를 살피는 풍경"
             fill
-            className="object-cover transition-transform duration-700 hover:scale-105"
+            className={`object-cover transition-transform duration-700 ${
+              visible ? "scale-100" : "scale-105"
+            } hover:scale-105`}
             sizes="(max-width: 1024px) 100vw, 50vw"
           />
         </div>
 
-        <div>
+        <div
+          className={`transition-all delay-150 duration-700 ${
+            visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
+          }`}
+        >
           <p className="text-sm font-semibold tracking-wide text-forest-green">
             농장 소개
           </p>
@@ -57,6 +88,12 @@ export default function FarmStory() {
               className="inline-flex h-11 items-center rounded-lg border border-border bg-white px-5 text-sm font-semibold text-foreground hover:bg-warm-beige"
             >
               재배일지 읽기
+            </Link>
+            <Link
+              href="/story"
+              className="inline-flex h-11 items-center rounded-lg border border-border bg-white px-5 text-sm font-semibold text-foreground hover:bg-warm-beige"
+            >
+              산지이야기
             </Link>
           </div>
         </div>

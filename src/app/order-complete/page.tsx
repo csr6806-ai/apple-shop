@@ -223,6 +223,11 @@ export default function OrderCompletePage() {
               </Link>
               로 남겨 주세요.
             </li>
+            <li>
+              예상 도착일(
+              <span className="font-semibold">{arrivalLabel}</span>)을 캘린더에
+              표시해 두면 수령 준비가 편합니다.
+            </li>
           </ol>
         </div>
 
