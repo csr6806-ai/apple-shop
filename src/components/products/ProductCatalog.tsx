@@ -225,6 +225,7 @@ function ProductCatalogInner({
               key={product.id}
               product={product}
               onOpen={setSelected}
+              highlightQuery={query}
             />
           ))}
         </div>

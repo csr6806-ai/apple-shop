@@ -135,6 +135,12 @@ export default function FarmPage() {
             사과 구매하기
           </Link>
           <Link
+            href="/story"
+            className="inline-flex h-11 items-center rounded-lg border border-border bg-white px-5 text-sm font-semibold hover:bg-warm-beige"
+          >
+            산지이야기
+          </Link>
+          <Link
             href="/journal"
             className="inline-flex h-11 items-center rounded-lg border border-border bg-white px-5 text-sm font-semibold hover:bg-warm-beige"
           >

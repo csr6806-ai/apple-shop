@@ -9,6 +9,8 @@ import {
   products,
 } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useCompareStore } from "@/store/compareStore";
+import { useToastStore } from "@/store/toastStore";
 
 export default function CartAddPanel({
   defaultOpen = false,
@@ -17,6 +19,9 @@ export default function CartAddPanel({
 }) {
   const items = useCartStore((s) => s.items);
   const addItem = useCartStore((s) => s.addItem);
+  const toggleCompare = useCompareStore((s) => s.toggle);
+  const comparingIds = useCompareStore((s) => s.ids);
+  const showToast = useToastStore((s) => s.show);
   const [open, setOpen] = useState(defaultOpen);
   const [category, setCategory] = useState<(typeof PRODUCT_CATEGORIES)[number]>(
     "전체",
@@ -121,27 +126,51 @@ export default function CartAddPanel({
                         {formatPrice(product.price)}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addItem(product, 1, { keepOpen: true });
-                        setAddedId(product.id);
-                        window.setTimeout(() => setAddedId(null), 1200);
-                      }}
-                      className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
-                        addedId === product.id
-                          ? "bg-forest-green text-white"
+                    <div className="flex shrink-0 flex-col gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addItem(product, 1, { keepOpen: true });
+                          setAddedId(product.id);
+                          window.setTimeout(() => setAddedId(null), 1200);
+                        }}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
+                          addedId === product.id
+                            ? "bg-forest-green text-white"
+                            : already
+                              ? "border border-forest-green text-forest-green"
+                              : "bg-deep-red text-white"
+                        }`}
+                      >
+                        {addedId === product.id
+                          ? "담김"
                           : already
-                            ? "border border-forest-green text-forest-green"
-                            : "bg-deep-red text-white"
-                      }`}
-                    >
-                      {addedId === product.id
-                        ? "담김"
-                        : already
-                          ? "+1"
-                          : "담기"}
-                    </button>
+                            ? "+1"
+                            : "담기"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const was = comparingIds.includes(product.id);
+                          const result = toggleCompare(product.id);
+                          if (!result.ok) {
+                            showToast(result.message || "비교 실패");
+                            return;
+                          }
+                          showToast(
+                            was ? "비교함에서 제거" : "비교함에 담음",
+                            was ? null : { label: "비교표", href: "/compare" },
+                          );
+                        }}
+                        className={`rounded-lg px-2 py-1 text-[10px] font-semibold ${
+                          comparingIds.includes(product.id)
+                            ? "bg-forest-green/10 text-forest-green"
+                            : "border border-border text-muted"
+                        }`}
+                      >
+                        비교
+                      </button>
+                    </div>
                   </li>
                 );
               })

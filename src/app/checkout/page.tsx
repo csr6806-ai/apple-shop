@@ -1005,7 +1005,25 @@ function CheckoutPageInner() {
           </div>
         )}
 
-        <ol className="mt-5 grid grid-cols-4 gap-2">
+        <div className="mt-5">
+          <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-border">
+            <div
+              className="h-full rounded-full bg-deep-red transition-all duration-300"
+              style={{
+                width: `${Math.min(
+                  100,
+                  ((checkoutStepIndex + 1) / CHECKOUT_STEPS.length) * 100,
+                )}%`,
+              }}
+              aria-hidden
+            />
+          </div>
+          <p className="mb-2 text-[11px] text-muted" aria-live="polite">
+            진행 {checkoutStepIndex + 1}/{CHECKOUT_STEPS.length} ·{" "}
+            {CHECKOUT_STEPS[Math.min(checkoutStepIndex, CHECKOUT_STEPS.length - 1)]
+              ?.label ?? "작성"}
+          </p>
+        <ol className="grid grid-cols-4 gap-2">
           {CHECKOUT_STEPS.map((step, index) => {
             const done = index < checkoutStepIndex;
             const current = index === checkoutStepIndex;
@@ -1058,6 +1076,7 @@ function CheckoutPageInner() {
             );
           })}
         </ol>
+        </div>
 
         {draftNotice && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-forest-green/30 bg-white px-4 py-3 text-sm">
@@ -1958,10 +1977,18 @@ function CheckoutPageInner() {
               <div className="mt-2 flex gap-2">
                 <input
                   value={couponInput}
-                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    const next = e.target.value.toUpperCase();
+                    setCouponInput(next);
+                    if (appliedCoupon && next !== appliedCoupon.code) {
+                      setAppliedCoupon(null);
+                      setCouponMessage("");
+                    }
+                  }}
                   list="coupon-suggestions"
                   placeholder="예: WELCOME3000"
                   className="h-10 flex-1 rounded-lg border border-border bg-cream px-3 text-sm outline-none focus:border-forest-green"
+                  aria-describedby="coupon-live-hint"
                 />
                 <button
                   type="button"
@@ -1971,6 +1998,44 @@ function CheckoutPageInner() {
                   적용
                 </button>
               </div>
+              {(() => {
+                const typed = findCoupon(couponInput);
+                if (!couponInput.trim() || appliedCoupon) return null;
+                if (!typed) {
+                  return (
+                    <p
+                      id="coupon-live-hint"
+                      className="mt-2 text-xs text-muted"
+                      aria-live="polite"
+                    >
+                      코드를 확인한 뒤 「적용」을 눌러 주세요.
+                    </p>
+                  );
+                }
+                const preview = calcCouponDiscount(
+                  typed,
+                  subtotal,
+                  SHIPPING_FEE,
+                );
+                return (
+                  <p
+                    id="coupon-live-hint"
+                    className={`mt-2 text-xs ${
+                      preview.message ? "text-amber-800" : "text-forest-green"
+                    }`}
+                    aria-live="polite"
+                  >
+                    {typed.label}
+                    {preview.message
+                      ? ` · ${preview.message}`
+                      : preview.discount > 0
+                        ? ` · 약 ${formatPrice(preview.discount)} 할인 예상`
+                        : typed.freeShipping
+                          ? " · 무료배송 적용 가능"
+                          : ""}
+                  </p>
+                );
+              })()}
               {appliedCoupon && (
                 <button
                   type="button"

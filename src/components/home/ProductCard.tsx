@@ -11,12 +11,19 @@ import { useCompareStore } from "@/store/compareStore";
 import { useToastStore } from "@/store/toastStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 
+import HighlightText from "@/components/ui/HighlightText";
+
 interface ProductCardProps {
   product: Product;
   onOpen: (product: Product) => void;
+  highlightQuery?: string;
 }
 
-export default function ProductCard({ product, onOpen }: ProductCardProps) {
+export default function ProductCard({
+  product,
+  onOpen,
+  highlightQuery = "",
+}: ProductCardProps) {
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
   const showToast = useToastStore((s) => s.show);
@@ -104,7 +111,7 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
       <div className="flex flex-1 flex-col p-4">
         <button type="button" onClick={() => onOpen(product)} className="text-left">
           <h3 className="text-base font-bold leading-snug break-keep text-foreground transition-colors group-hover:text-deep-red">
-            {product.name}
+            <HighlightText text={product.name} query={highlightQuery} />
           </h3>
           <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted">
             {product.shortDescription}

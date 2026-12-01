@@ -39,20 +39,20 @@ export default function JournalPage() {
           {journalEntries.map((entry) => (
             <article
               key={entry.id}
-              className="overflow-hidden border border-border bg-white"
+              className="group overflow-hidden border border-border bg-white transition-shadow duration-300 hover:shadow-md"
             >
-              <div className="relative aspect-[16/10]">
+              <div className="relative aspect-[16/10] overflow-hidden">
                 <Image
                   src={entry.image}
                   alt={entry.title}
                   fill
-                  className="object-cover"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
                   sizes="(max-width: 640px) 100vw, 50vw"
                 />
               </div>
               <div className="p-5 sm:p-6">
                 <p className="text-xs font-semibold text-muted">{entry.date}</p>
-                <h2 className="mt-2 text-lg font-bold text-foreground">
+                <h2 className="mt-2 text-lg font-bold text-foreground transition-colors group-hover:text-deep-red">
                   {entry.title}
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-muted">
@@ -73,12 +73,24 @@ export default function JournalPage() {
           ))}
         </div>
 
-        <div className="mt-12 text-center">
+        <div className="mt-12 flex flex-wrap justify-center gap-3">
           <Link
             href="/#products"
             className="inline-flex h-11 items-center rounded-lg bg-forest-green px-5 text-sm font-semibold text-white hover:bg-forest-green-light"
           >
             지금 수확분 주문하기
+          </Link>
+          <Link
+            href="/farm"
+            className="inline-flex h-11 items-center rounded-lg border border-border bg-white px-5 text-sm font-semibold hover:bg-warm-beige"
+          >
+            농장소개
+          </Link>
+          <Link
+            href="/story"
+            className="inline-flex h-11 items-center rounded-lg border border-border bg-white px-5 text-sm font-semibold hover:bg-warm-beige"
+          >
+            산지이야기
           </Link>
         </div>
       </section>

@@ -43,6 +43,12 @@ export default function Hero() {
           >
             농장 이야기 보기
           </Link>
+          <Link
+            href="/gifts"
+            className="inline-flex h-12 items-center justify-center rounded-lg border border-white/25 bg-transparent px-7 text-sm font-semibold text-white/90 transition-all duration-200 hover:bg-white/10 active:scale-[0.98] sm:text-base"
+          >
+            선물 세트 보기
+          </Link>
         </div>
       </div>
     </section>

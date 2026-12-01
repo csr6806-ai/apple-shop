@@ -84,6 +84,7 @@ export default function AdminPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
+  const [reviewQuery, setReviewQuery] = useState("");
   const [faqs, setFaqs] = useState<FaqItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState("");
@@ -1000,11 +1001,40 @@ export default function AdminPage() {
         {tab === "reviews" && (
           <section className="mt-4 overflow-hidden border border-border bg-white">
             <div className="border-b border-border px-4 py-3 sm:px-5">
-              <h2 className="text-base font-bold text-foreground">후기 관리</h2>
-              <p className="mt-1 text-xs text-muted">
-                부적절한 후기는 삭제할 수 있습니다. (삭제 정책: grants.sql /
-                admin-policies.sql)
-              </p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">
+                    후기 관리
+                    <span className="ml-2 text-xs font-medium text-muted" aria-live="polite">
+                      {
+                        reviews.filter((r) => {
+                          const q = reviewQuery.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            r.author_name.toLowerCase().includes(q) ||
+                            r.product_name.toLowerCase().includes(q) ||
+                            r.content.toLowerCase().includes(q)
+                          );
+                        }).length
+                      }
+                      /{reviews.length}건
+                    </span>
+                  </h2>
+                  <p className="mt-1 text-xs text-muted">
+                    부적절한 후기는 삭제할 수 있습니다. (삭제 정책: grants.sql /
+                    admin-policies.sql)
+                  </p>
+                </div>
+                <label className="relative block">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                  <input
+                    value={reviewQuery}
+                    onChange={(e) => setReviewQuery(e.target.value)}
+                    placeholder="작성자·상품·내용 검색"
+                    className="h-10 w-full rounded-lg border border-border bg-cream pl-9 pr-3 text-sm outline-none focus:border-forest-green sm:w-56"
+                  />
+                </label>
+              </div>
             </div>
             {loading ? (
               <p className="px-4 py-10 text-center text-sm text-muted">
@@ -1016,7 +1046,17 @@ export default function AdminPage() {
               </p>
             ) : (
               <div className="divide-y divide-border">
-                {reviews.map((review) => (
+                {reviews
+                  .filter((review) => {
+                    const q = reviewQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      review.author_name.toLowerCase().includes(q) ||
+                      review.product_name.toLowerCase().includes(q) ||
+                      review.content.toLowerCase().includes(q)
+                    );
+                  })
+                  .map((review) => (
                   <article
                     key={review.id}
                     className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5"

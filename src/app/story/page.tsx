@@ -109,6 +109,12 @@ export default function StoryPage() {
           >
             농장 소개
           </Link>
+          <Link
+            href="/journal"
+            className="inline-flex h-11 items-center rounded-lg border border-border bg-white px-5 text-sm font-semibold hover:bg-warm-beige"
+          >
+            재배일지
+          </Link>
         </div>
       </section>
     </div>

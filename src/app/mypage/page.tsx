@@ -380,6 +380,29 @@ export default function MyPage() {
                   ))}
                 </select>
               </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ["all", "전체"],
+                    ["배송중", "배송중"],
+                    ["배송완료", "완료"],
+                    ["입금대기", "입금대기"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setStatusFilter(id)}
+                    className={`h-8 rounded-full px-3 text-[11px] font-semibold ${
+                      statusFilter === id
+                        ? "bg-forest-green text-white"
+                        : "border border-border bg-cream text-foreground"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
             {ordersError && (
               <p className="px-4 py-3 text-sm text-deep-red">{ordersError}</p>
