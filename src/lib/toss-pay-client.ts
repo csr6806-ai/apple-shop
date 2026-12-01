@@ -1,6 +1,7 @@
 import type { PaymentMethod } from "@/types";
 
-export const TOSS_METHODS = ["card", "tosspay", "naverpay", "phone"] as const;
+/** 토스페이먼츠로 실결제하는 수단 (네이버쇼핑 대응) */
+export const TOSS_METHODS = ["card", "naverpay", "account", "phone"] as const;
 export type TossCheckoutMethod = (typeof TOSS_METHODS)[number];
 
 export function isTossPaymentMethod(
@@ -42,14 +43,10 @@ export function buildTossRequestPaymentOptions(input: {
     };
   }
 
-  if (input.method === "tosspay") {
+  if (input.method === "account") {
     return {
       ...base,
-      method: "CARD" as const,
-      card: {
-        flowMode: "DIRECT" as const,
-        easyPay: "토스페이",
-      },
+      method: "TRANSFER" as const,
     };
   }
 

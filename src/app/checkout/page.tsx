@@ -36,6 +36,8 @@ import {
 import {
   BANK_ACCOUNT,
   CARD_INSTALLMENTS,
+  CASH_RECEIPT_HINT,
+  isSelectablePaymentMethod,
   paymentOptions,
   paymentSubmitLabel,
 } from "@/data/payments";
@@ -84,7 +86,7 @@ const initialForm: CheckoutFormData = {
   address: "",
   addressDetail: "",
   deliveryRequest: deliveryOptions[0],
-  paymentMethod: "kakaopay",
+  paymentMethod: "naverpay",
 };
 
 type RecentAddress = {
@@ -118,9 +120,8 @@ function badgeClass(mode: "real" | "sim" | "deposit") {
 }
 
 function paymentIcon(method: PaymentMethod) {
-  if (method === "card") return CreditCard;
+  if (method === "card" || method === "naverpay") return CreditCard;
   if (method === "phone") return Smartphone;
-  if (method === "bank") return Wallet;
   return Wallet;
 }
 
@@ -194,11 +195,16 @@ function CheckoutPageInner() {
         addressFromSearch?: boolean;
       };
       if (draft.form) {
+        const rawMethod = draft.form.paymentMethod;
+        const paymentMethod = (
+          rawMethod && isSelectablePaymentMethod(rawMethod)
+            ? rawMethod
+            : "naverpay"
+        ) as PaymentMethod;
         setForm((prev) => ({
           ...prev,
           ...draft.form,
-          paymentMethod: (draft.form?.paymentMethod ||
-            prev.paymentMethod) as PaymentMethod,
+          paymentMethod,
         }));
       }
       if (typeof draft.customRequest === "string") {
@@ -762,7 +768,7 @@ function CheckoutPageInner() {
       }
     }
 
-    // 무통장입금 · 삼성페이(시뮬레이션만)
+    // 무통장입금 · 네이버페이 머니(시뮬레이션) · 기타 레거시
     const { error } = await getSupabase().from("orders").insert([
       {
         order_number: orderNumber,
@@ -1225,6 +1231,10 @@ function CheckoutPageInner() {
               data-field="paymentMethod"
             >
               <h2 className="text-lg font-bold text-foreground">결제 수단</h2>
+              <p className="mt-1 text-xs text-muted">
+                네이버쇼핑(Npay) 주문서와 동일한 구성입니다. Npay 포인트는 결제창에서
+                차감할 수 있습니다.
+              </p>
               {touched.paymentMethod && errors.paymentMethod && (
                 <p className="mt-2 text-xs text-deep-red">{errors.paymentMethod}</p>
               )}
@@ -1360,6 +1370,10 @@ function CheckoutPageInner() {
                       {errors.depositorName}
                     </p>
                   )}
+                  <p className="mt-3 text-xs leading-relaxed text-muted">
+                    네이버쇼핑과 같이 주문 후 영업일 2일 내 미입금 시 주문이 취소될 수
+                    있습니다. {CASH_RECEIPT_HINT}
+                  </p>
                 </div>
               )}
 
@@ -1404,32 +1418,32 @@ function CheckoutPageInner() {
                     </p>
                   )}
                   <p className="mt-2 text-xs text-muted">
-                    결제하기를 누르면 토스페이먼츠 카드 결제창이 열립니다. 카드
-                    정보는 PG 창에서 안전하게 입력됩니다.
+                    일반결제 카드창이 열립니다. 카드 정보는 PG 창에서 입력됩니다.
                   </p>
                 </div>
               )}
 
-              {form.paymentMethod === "kakaopay" && (
+              {form.paymentMethod === "naverpay" && (
                 <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-                  결제하기를 누르면 카카오페이 결제창으로 이동합니다. 결제 완료 후
-                  자동으로 주문이 확정됩니다. (KAKAO_PAY_SECRET_KEY·CID 필요)
+                  네이버페이 카드 간편결제 창으로 이동합니다. 포인트 사용은 결제창에서
+                  적용할 수 있습니다.
                 </p>
               )}
-              {(form.paymentMethod === "naverpay" ||
-                form.paymentMethod === "tosspay" ||
-                form.paymentMethod === "phone") && (
+              {form.paymentMethod === "account" && (
                 <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-                  결제하기를 누르면 토스페이먼츠{" "}
-                  {paymentOptions.find((p) => p.id === form.paymentMethod)?.label}{" "}
-                  창으로 이동합니다. (NEXT_PUBLIC_TOSS_CLIENT_KEY · TOSS_SECRET_KEY
-                  필요)
+                  계좌 간편결제(퀵계좌이체) 창이 열립니다. {CASH_RECEIPT_HINT}
                 </p>
               )}
-              {form.paymentMethod === "samsungpay" && (
+              {form.paymentMethod === "phone" && (
+                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
+                  휴대폰 소액결제 창으로 이동합니다. 통신사·요금제에 따라 한도가 다를 수
+                  있습니다.
+                </p>
+              )}
+              {form.paymentMethod === "npay_money" && (
                 <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
-                  삼성페이는 데모용 시뮬레이션입니다. 결제하기를 누르면 실 PG 없이
-                  주문이 바로 완료 처리됩니다.
+                  네이버페이 머니는 Npay 가맹 전용 수단이라 현재는 시뮬레이션으로
+                  주문이 완료됩니다. {CASH_RECEIPT_HINT}
                 </p>
               )}
             </section>
@@ -1676,11 +1690,11 @@ function CheckoutPageInner() {
                   })}
             </button>
             <p className="mt-3 hidden text-center text-xs text-muted lg:block">
-              {form.paymentMethod === "samsungpay"
-                ? "삼성페이는 시뮬레이션 주문입니다."
+              {form.paymentMethod === "npay_money"
+                ? "네이버페이 머니는 시뮬레이션 주문입니다."
                 : form.paymentMethod === "bank"
-                  ? "입금 확인 후 발송됩니다."
-                  : "선택하신 수단으로 실제 결제창이 열립니다."}
+                  ? "입금 확인 후 발송됩니다. (영업일 2일 내)"
+                  : "선택하신 수단으로 결제창이 열립니다."}
             </p>
           </aside>
 

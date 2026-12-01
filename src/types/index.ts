@@ -49,13 +49,16 @@ export interface FaqItem {
 }
 
 export type PaymentMethod =
-  | "bank"
-  | "card"
-  | "kakaopay"
   | "naverpay"
+  | "account"
+  | "npay_money"
+  | "card"
+  | "phone"
+  | "bank"
+  /** @deprecated 과거 주문 호환 */
+  | "kakaopay"
   | "tosspay"
-  | "samsungpay"
-  | "phone";
+  | "samsungpay";
 
 export type {
   OrderStatus,
