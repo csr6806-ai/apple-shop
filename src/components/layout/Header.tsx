@@ -134,13 +134,19 @@ export default function Header() {
                 href={item.href}
                 onClick={(e) => handleNavClick(e, item.href)}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+                className={`relative rounded-full px-3 py-2 text-sm font-medium transition-colors ${
                   active
                     ? "bg-deep-red/10 text-deep-red"
                     : "text-foreground/80 hover:bg-warm-beige hover:text-deep-red"
                 }`}
               >
                 {item.label}
+                <span
+                  aria-hidden
+                  className={`absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-deep-red transition-transform duration-200 origin-center ${
+                    active ? "scale-x-100" : "scale-x-0"
+                  }`}
+                />
               </Link>
             );
           })}
@@ -247,7 +253,7 @@ export default function Header() {
           />
           <nav
             id="mobile-nav"
-            className="relative z-50 max-h-[min(75vh,32rem)] overflow-y-auto border-t border-border bg-cream px-4 py-3 shadow-lg"
+            className="relative z-50 max-h-[min(75vh,32rem)] overflow-y-auto border-t border-border bg-cream px-4 py-3 shadow-lg animate-drawer-in"
             aria-label="모바일 메뉴"
           >
             {isLoggedIn && profile?.name && (

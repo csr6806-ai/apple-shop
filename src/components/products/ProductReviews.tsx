@@ -71,11 +71,57 @@ export default function ProductReviews({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [starFilter, setStarFilter] = useState<"all" | "5" | "4plus">("all");
-  const [sort, setSort] = useState<"newest" | "rating">("newest");
+  const [sort, setSort] = useState<"newest" | "rating" | "helpful">("newest");
+  const [helpful, setHelpful] = useState<Record<string, number>>({});
+  const [myHelpful, setMyHelpful] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (profile?.name) setAuthor(profile.name);
   }, [profile]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("apple-shop-review-helpful-v1");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        counts?: Record<string, number>;
+        mine?: Record<string, boolean>;
+      };
+      if (parsed.counts) setHelpful(parsed.counts);
+      if (parsed.mine) setMyHelpful(parsed.mine);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const persistHelpful = (
+    counts: Record<string, number>,
+    mine: Record<string, boolean>,
+  ) => {
+    setHelpful(counts);
+    setMyHelpful(mine);
+    try {
+      localStorage.setItem(
+        "apple-shop-review-helpful-v1",
+        JSON.stringify({ counts, mine }),
+      );
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const toggleHelpful = (id: string) => {
+    const mine = { ...myHelpful };
+    const counts = { ...helpful };
+    if (mine[id]) {
+      delete mine[id];
+      counts[id] = Math.max(0, (counts[id] || 1) - 1);
+    } else {
+      mine[id] = true;
+      counts[id] = (counts[id] || 0) + 1;
+    }
+    persistHelpful(counts, mine);
+  };
 
   useEffect(() => {
     if (!showForm) return;
@@ -143,12 +189,20 @@ export default function ProductReviews({
           ? reviews.filter((r) => r.rating >= 4)
           : [...reviews];
     if (sort === "rating") {
-      list = [...list].sort((a, b) => b.rating - a.rating || b.date.localeCompare(a.date));
+      list = [...list].sort(
+        (a, b) => b.rating - a.rating || b.date.localeCompare(a.date),
+      );
+    } else if (sort === "helpful") {
+      list = [...list].sort(
+        (a, b) =>
+          (helpful[b.id] || 0) - (helpful[a.id] || 0) ||
+          b.date.localeCompare(a.date),
+      );
     } else {
       list = [...list].sort((a, b) => b.date.localeCompare(a.date));
     }
     return list;
-  }, [reviews, starFilter, sort]);
+  }, [reviews, starFilter, sort, helpful]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -235,12 +289,13 @@ export default function ProductReviews({
                 <select
                   value={sort}
                   onChange={(e) =>
-                    setSort(e.target.value as "newest" | "rating")
+                    setSort(e.target.value as "newest" | "rating" | "helpful")
                   }
                   className="h-8 rounded-lg border border-border bg-white px-2 text-xs font-semibold text-foreground"
                 >
                   <option value="newest">최신순</option>
                   <option value="rating">별점 높은순</option>
+                  <option value="helpful">도움돼요순</option>
                 </select>
               </label>
             </div>
@@ -336,9 +391,23 @@ export default function ProductReviews({
               <p className="mt-2 text-sm leading-relaxed text-foreground">
                 “{review.content}”
               </p>
-              <p className="mt-3 text-xs text-muted">
-                {review.author} · {review.date}
-              </p>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <p className="text-xs text-muted">
+                  {review.author} · {review.date}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => toggleHelpful(review.id)}
+                  aria-pressed={Boolean(myHelpful[review.id])}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    myHelpful[review.id]
+                      ? "bg-forest-green/10 text-forest-green"
+                      : "border border-border text-muted hover:bg-warm-beige"
+                  }`}
+                >
+                  도움돼요 {helpful[review.id] ? helpful[review.id] : ""}
+                </button>
+              </div>
             </li>
           ))}
         </ul>

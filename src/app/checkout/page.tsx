@@ -48,6 +48,7 @@ import {
   resolvePaymentMode,
   withEffectivePaymentModes,
 } from "@/data/payments";
+import { estimateArrivalLabel } from "@/lib/shipping-eta";
 import {
   calcCouponDiscount,
   findCoupon,
@@ -98,21 +99,6 @@ type RecentAddress = {
   address: string;
   addressDetail: string;
 };
-
-function estimateArrivalLabel(from = new Date()) {
-  const d = new Date(from);
-  let added = 0;
-  while (added < 3) {
-    d.setDate(d.getDate() + 1);
-    const day = d.getDay();
-    if (day !== 0 && day !== 6) added += 1;
-  }
-  return d.toLocaleDateString("ko-KR", {
-    month: "long",
-    day: "numeric",
-    weekday: "short",
-  });
-}
 
 function badgeClass(mode: "real" | "sim" | "deposit") {
   if (mode === "real") return "bg-forest-green text-white";
@@ -1515,13 +1501,33 @@ function CheckoutPageInner() {
               <p className="mt-6 text-xs font-semibold tracking-wide text-muted">
                 간편결제
               </p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <div
+                className="mt-2 grid gap-2 sm:grid-cols-3"
+                role="radiogroup"
+                aria-label="간편결제"
+                onKeyDown={(e) => {
+                  const all = [...simplePay, ...normalPay];
+                  const idx = all.findIndex((o) => o.id === form.paymentMethod);
+                  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    const next = all[(idx + 1 + all.length) % all.length];
+                    if (next) updateField("paymentMethod", next.id);
+                  }
+                  if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const next = all[(idx - 1 + all.length) % all.length];
+                    if (next) updateField("paymentMethod", next.id);
+                  }
+                }}
+              >
                 {simplePay.map((option) => {
                   const selected = form.paymentMethod === option.id;
                   return (
                     <button
                       key={option.id}
                       type="button"
+                      role="radio"
+                      aria-checked={selected}
                       onClick={() => updateField("paymentMethod", option.id)}
                       className={`relative rounded-xl border px-4 py-3 text-left transition-colors ${
                         selected
@@ -1561,7 +1567,25 @@ function CheckoutPageInner() {
               <p className="mt-6 text-xs font-semibold tracking-wide text-muted">
                 일반결제
               </p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div
+                className="mt-2 grid gap-2 sm:grid-cols-2"
+                role="radiogroup"
+                aria-label="일반결제"
+                onKeyDown={(e) => {
+                  const all = [...simplePay, ...normalPay];
+                  const idx = all.findIndex((o) => o.id === form.paymentMethod);
+                  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    const next = all[(idx + 1 + all.length) % all.length];
+                    if (next) updateField("paymentMethod", next.id);
+                  }
+                  if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const next = all[(idx - 1 + all.length) % all.length];
+                    if (next) updateField("paymentMethod", next.id);
+                  }
+                }}
+              >
                 {normalPay.map((option) => {
                   const selected = form.paymentMethod === option.id;
                   const Icon = paymentIcon(option.id);
@@ -1569,6 +1593,8 @@ function CheckoutPageInner() {
                     <button
                       key={option.id}
                       type="button"
+                      role="radio"
+                      aria-checked={selected}
                       onClick={() => updateField("paymentMethod", option.id)}
                       className={`relative rounded-xl border px-4 py-3 text-left transition-colors ${
                         selected

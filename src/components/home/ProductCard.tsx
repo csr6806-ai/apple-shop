@@ -88,6 +88,17 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
         >
           <Heart className={`h-4 w-4 ${wished ? "fill-current" : ""}`} />
         </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onOpen(product);
+          }}
+          className="absolute bottom-3 left-1/2 z-[2] hidden -translate-x-1/2 rounded-full border border-border bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-foreground opacity-0 shadow-sm transition group-hover:opacity-100 sm:inline-flex"
+        >
+          빠른 보기
+        </button>
       </div>
 
       <div className="flex flex-1 flex-col p-4">

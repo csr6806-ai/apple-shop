@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useCompareStore } from "@/store/compareStore";
 import { useToastStore } from "@/store/toastStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 import type { Product } from "@/types";
@@ -23,6 +24,8 @@ export default function WishlistPage() {
   const clear = useWishlistStore((s) => s.clear);
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
+  const toggleCompare = useCompareStore((s) => s.toggle);
+  const comparingIds = useCompareStore((s) => s.ids);
   const showToast = useToastStore((s) => s.show);
 
   useEffect(() => {
@@ -90,6 +93,14 @@ export default function WishlistPage() {
                 <option value="price-desc">높은 가격순</option>
                 <option value="name">이름순</option>
               </select>
+              {comparingIds.length > 0 && (
+                <Link
+                  href="/compare"
+                  className="inline-flex h-11 items-center rounded-lg border border-forest-green px-4 text-sm font-semibold text-forest-green"
+                >
+                  비교함 보기 ({comparingIds.length})
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={addAll}
@@ -197,7 +208,7 @@ export default function WishlistPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -210,6 +221,32 @@ export default function WishlistPage() {
                     className="h-10 rounded-lg bg-deep-red px-4 text-sm font-semibold text-white"
                   >
                     장바구니
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const wasComparing = comparingIds.includes(product.id);
+                      const result = toggleCompare(product.id);
+                      if (!result.ok) {
+                        showToast(result.message || "비교에 실패했습니다");
+                        return;
+                      }
+                      showToast(
+                        wasComparing
+                          ? "비교함에서 제거했습니다"
+                          : "비교함에 담았습니다",
+                        wasComparing
+                          ? null
+                          : { label: "비교표", href: "/compare" },
+                      );
+                    }}
+                    className={`h-10 rounded-lg px-4 text-sm font-semibold ${
+                      comparingIds.includes(product.id)
+                        ? "bg-forest-green/10 text-forest-green"
+                        : "border border-border"
+                    }`}
+                  >
+                    {comparingIds.includes(product.id) ? "비교 중" : "비교"}
                   </button>
                   <button
                     type="button"

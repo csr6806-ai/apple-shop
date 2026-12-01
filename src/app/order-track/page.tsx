@@ -6,6 +6,7 @@ import { FormEvent, Suspense, useEffect, useState } from "react";
 import TrackingStepper from "@/components/order/TrackingStepper";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import CopyTextButton from "@/components/ui/CopyTextButton";
+import PageShareButton from "@/components/ui/PageShareButton";
 import { formatPrice } from "@/data/products";
 import { paymentLabels } from "@/data/payments";
 import { formatPhoneInput } from "@/lib/checkout-validation";
@@ -116,6 +117,7 @@ function OrderTrackPageInner() {
   return (
     <div className="bg-cream px-4 py-12 sm:px-6 sm:py-16">
       <div className="mx-auto max-w-xl">
+        <div className="print:hidden">
         <Breadcrumbs
           items={[
             { label: "홈", href: "/" },
@@ -182,14 +184,17 @@ function OrderTrackPageInner() {
             {loading ? "조회 중..." : "주문 조회하기"}
           </button>
         </form>
+        </div>
 
         {order && (
-          <div className="mt-6 space-y-4 border border-border bg-white p-5 sm:p-6 animate-fade-up">
+          <div className="mt-6 space-y-4 border border-border bg-white p-5 sm:p-6 animate-fade-up print:mt-0 print:border-0 print:p-0">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="inline-flex flex-wrap items-center gap-2 text-sm font-bold text-foreground">
                   {order.order_number}
-                  <CopyTextButton value={order.order_number} label="번호 복사" />
+                  <span className="print:hidden">
+                    <CopyTextButton value={order.order_number} label="번호 복사" />
+                  </span>
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {new Date(order.created_at).toLocaleString("ko-KR")} ·{" "}
@@ -207,6 +212,19 @@ function OrderTrackPageInner() {
               status={order.status}
               trackingNumber={order.tracking_number}
             />
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-10 rounded-lg border border-border px-4 text-sm font-semibold"
+              >
+                인쇄
+              </button>
+              <PageShareButton
+                title={`주문 ${order.order_number} 배송조회`}
+                text={`부부워커 사과 주문 ${order.order_number} 상태: ${order.status}`}
+              />
+            </div>
           </div>
         )}
       </div>

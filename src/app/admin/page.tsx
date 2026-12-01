@@ -95,6 +95,11 @@ export default function AdminPage() {
   const [orderQuery, setOrderQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [memberFilter, setMemberFilter] = useState<MemberFilter>("all");
+  const [orderDateFrom, setOrderDateFrom] = useState("");
+  const [orderDateTo, setOrderDateTo] = useState("");
+  const [orderDatePreset, setOrderDatePreset] = useState<
+    "all" | "today" | "7d" | "30d"
+  >("all");
   const [faqQuery, setFaqQuery] = useState("");
   const [faqCategoryFilter, setFaqCategoryFilter] = useState<
     FaqCategory | "all"
@@ -202,12 +207,42 @@ export default function AdminPage() {
     });
   }, [faqs, faqQuery, faqCategoryFilter]);
 
+  const applyOrderDatePreset = (preset: "all" | "today" | "7d" | "30d") => {
+    setOrderDatePreset(preset);
+    if (preset === "all") {
+      setOrderDateFrom("");
+      setOrderDateTo("");
+      return;
+    }
+    const end = new Date();
+    const start = new Date();
+    if (preset === "today") {
+      /* same day */
+    } else if (preset === "7d") {
+      start.setDate(start.getDate() - 6);
+    } else {
+      start.setDate(start.getDate() - 29);
+    }
+    const toInput = (d: Date) => d.toISOString().slice(0, 10);
+    setOrderDateFrom(toInput(start));
+    setOrderDateTo(toInput(end));
+  };
+
   const filteredOrders = useMemo(() => {
     const q = orderQuery.trim().toLowerCase();
+    const fromTs = orderDateFrom
+      ? new Date(`${orderDateFrom}T00:00:00`).getTime()
+      : null;
+    const toTs = orderDateTo
+      ? new Date(`${orderDateTo}T23:59:59`).getTime()
+      : null;
     return orders.filter((order) => {
       if (statusFilter !== "all" && order.status !== statusFilter) return false;
       if (memberFilter === "member" && !order.user_id) return false;
       if (memberFilter === "guest" && order.user_id) return false;
+      const created = new Date(order.created_at).getTime();
+      if (fromTs != null && created < fromTs) return false;
+      if (toTs != null && created > toTs) return false;
       if (!q) return true;
       const hay = [
         order.order_number,
@@ -222,7 +257,14 @@ export default function AdminPage() {
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [orders, orderQuery, statusFilter, memberFilter]);
+  }, [
+    orders,
+    orderQuery,
+    statusFilter,
+    memberFilter,
+    orderDateFrom,
+    orderDateTo,
+  ]);
 
   const derivedMembers = useMemo(() => {
     const map = new Map<
@@ -712,15 +754,57 @@ export default function AdminPage() {
                   <option value="member">회원 주문</option>
                   <option value="guest">비회원 주문</option>
                 </select>
+                <select
+                  value={orderDatePreset}
+                  onChange={(e) =>
+                    applyOrderDatePreset(
+                      e.target.value as "all" | "today" | "7d" | "30d",
+                    )
+                  }
+                  className="h-10 rounded-lg border border-border bg-white px-3 text-sm"
+                  aria-label="주문 기간 프리셋"
+                >
+                  <option value="all">전체 기간</option>
+                  <option value="today">오늘</option>
+                  <option value="7d">최근 7일</option>
+                  <option value="30d">최근 30일</option>
+                </select>
+                <label className="flex h-10 items-center gap-1 text-xs text-muted">
+                  부터
+                  <input
+                    type="date"
+                    value={orderDateFrom}
+                    onChange={(e) => {
+                      setOrderDatePreset("all");
+                      setOrderDateFrom(e.target.value);
+                    }}
+                    className="h-10 rounded-lg border border-border bg-white px-2 text-sm text-foreground"
+                  />
+                </label>
+                <label className="flex h-10 items-center gap-1 text-xs text-muted">
+                  까지
+                  <input
+                    type="date"
+                    value={orderDateTo}
+                    onChange={(e) => {
+                      setOrderDatePreset("all");
+                      setOrderDateTo(e.target.value);
+                    }}
+                    className="h-10 rounded-lg border border-border bg-white px-2 text-sm text-foreground"
+                  />
+                </label>
                 {(orderQuery ||
                   statusFilter !== "all" ||
-                  memberFilter !== "all") && (
+                  memberFilter !== "all" ||
+                  orderDateFrom ||
+                  orderDateTo) && (
                   <button
                     type="button"
                     onClick={() => {
                       setOrderQuery("");
                       setStatusFilter("all");
                       setMemberFilter("all");
+                      applyOrderDatePreset("all");
                     }}
                     className="h-10 rounded-lg border border-border px-3 text-xs font-semibold text-muted hover:bg-warm-beige hover:text-foreground"
                   >

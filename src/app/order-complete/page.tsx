@@ -182,6 +182,50 @@ export default function OrderCompletePage() {
           </p>
         )}
 
+        <div className="mt-6 rounded-xl border border-border bg-cream/50 p-4 text-left">
+          <p className="text-xs font-semibold tracking-wide text-forest-green">
+            다음 단계
+          </p>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-sm text-foreground">
+            <li>
+              주문번호{" "}
+              <strong className="font-semibold">{order.orderNumber}</strong>를
+              저장해 두세요.
+            </li>
+            {isBank && (
+              <li>
+                안내 계좌로 입금하면 출고가 시작됩니다.
+              </li>
+            )}
+            <li>
+              <Link
+                href={`/order-track?order=${encodeURIComponent(order.orderNumber)}`}
+                className="font-semibold text-deep-red underline-offset-2 hover:underline"
+              >
+                배송 조회
+              </Link>
+              에서 진행 상태를 확인하세요.
+            </li>
+            <li>
+              궁금한 점은{" "}
+              <Link
+                href="/support"
+                className="font-semibold underline-offset-2 hover:underline"
+              >
+                고객센터
+              </Link>
+              ·{" "}
+              <Link
+                href="/support/inquiry"
+                className="font-semibold underline-offset-2 hover:underline"
+              >
+                이메일 문의
+              </Link>
+              로 남겨 주세요.
+            </li>
+          </ol>
+        </div>
+
         <div className="mt-6 flex justify-center">
           <PageShareButton
             title={`주문 ${order.orderNumber} 완료`}
@@ -204,14 +248,6 @@ export default function OrderCompletePage() {
             홈으로 돌아가기
           </Link>
         </div>
-        <p className="mt-3 text-xs text-muted">
-          비회원은 주문번호 <strong>{order.orderNumber}</strong>와 연락처로
-          조회할 수 있습니다. 문의는{" "}
-          <Link href="/support/inquiry" className="font-semibold underline">
-            이메일 문의
-          </Link>
-          로 남겨 주세요.
-        </p>
       </div>
     </div>
   );

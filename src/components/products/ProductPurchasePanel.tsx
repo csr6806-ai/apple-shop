@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Gift, Heart, Minus, Plus } from "lucide-react";
+import { Gift, Heart, Minus, Plus, Truck } from "lucide-react";
+import { estimateArrivalLabel } from "@/lib/shipping-eta";
 import { useState } from "react";
 import type { Product } from "@/types";
 import {
@@ -29,6 +30,7 @@ export default function ProductPurchasePanel({ product }: { product: Product }) 
   const needsShipHint = lineTotal < FREE_SHIPPING_THRESHOLD;
   const purchasable = canAddToCart(product);
   const availability = product.availability || "in_stock";
+  const arrivalLabel = estimateArrivalLabel();
 
   const handleAdd = () => {
     if (!purchasable) {
@@ -124,6 +126,15 @@ export default function ProductPurchasePanel({ product }: { product: Product }) 
             이 구성만으로 무료배송 조건을 충족합니다
           </p>
         )}
+        <div className="flex items-start gap-2 rounded-lg border border-border bg-cream/60 px-3 py-2.5 text-xs text-muted">
+          <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-green" />
+          <p>
+            {product.shipping}
+            <span className="mt-0.5 block font-semibold text-foreground">
+              예상 도착 · {arrivalLabel} 전후
+            </span>
+          </p>
+        </div>
         <div className="hidden gap-2 sm:flex">
           <button
             type="button"
