@@ -38,6 +38,8 @@ import {
   validateCheckout,
   type CheckoutErrors,
 } from "@/lib/checkout-validation";
+import { useAuth } from "@/contexts/AuthContext";
+import { saveLocalOrder } from "@/lib/auth-local";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useCartStore } from "@/store/cartStore";
 import type { CheckoutFormData, OrderCompleteInfo, PaymentMethod } from "@/types";
@@ -71,6 +73,7 @@ function paymentIcon(method: PaymentMethod) {
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const { profile, isLoggedIn } = useAuth();
   const items = useCartStore((s) => s.items);
   const clearCart = useCartStore((s) => s.clearCart);
   const detailRef = useRef<HTMLInputElement>(null);
@@ -94,6 +97,18 @@ export default function CheckoutPage() {
   useEffect(() => {
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    if (!profile) return;
+    setForm((prev) => ({
+      ...prev,
+      ordererName: prev.ordererName || profile.name || "",
+      ordererPhone: prev.ordererPhone || profile.phone || "",
+      recipientName: prev.recipientName || profile.name || "",
+      recipientPhone: prev.recipientPhone || profile.phone || "",
+    }));
+    if (profile.name) setDepositorName((v) => v || profile.name);
+  }, [profile]);
 
   useEffect(() => {
     if (!sameAsOrderer) return;
@@ -233,22 +248,43 @@ export default function CheckoutPage() {
           ? `할부:${cardInstallment === "0" ? "일시불" : `${cardInstallment}개월`}`
           : null;
 
+    const orderPayload = {
+      order_number: orderNumber,
+      user_id: profile?.id || null,
+      orderer_name: form.ordererName.trim(),
+      orderer_phone: form.ordererPhone.trim(),
+      recipient_name: form.recipientName.trim(),
+      recipient_phone: form.recipientPhone.trim(),
+      zip_code: form.zipCode.trim(),
+      address: form.address.trim(),
+      address_detail: form.addressDetail.trim() || null,
+      delivery_memo: [deliveryMemo, paymentExtra].filter(Boolean).join(" / "),
+      items: orderItems,
+      total_amount: total,
+      payment_method: form.paymentMethod,
+      status: form.paymentMethod === "bank" ? "입금대기" : "결제완료",
+      tracking_number: null,
+      created_at: new Date().toISOString(),
+      id: `local-${orderNumber}`,
+    };
+
     if (isSupabaseConfigured()) {
       const { error } = await getSupabase().from("orders").insert([
         {
-          order_number: orderNumber,
-          orderer_name: form.ordererName.trim(),
-          orderer_phone: form.ordererPhone.trim(),
-          recipient_name: form.recipientName.trim(),
-          recipient_phone: form.recipientPhone.trim(),
-          zip_code: form.zipCode.trim(),
-          address: form.address.trim(),
-          address_detail: form.addressDetail.trim() || null,
-          delivery_memo: [deliveryMemo, paymentExtra].filter(Boolean).join(" / "),
-          items: orderItems,
-          total_amount: total,
-          payment_method: form.paymentMethod,
-          status: form.paymentMethod === "bank" ? "입금대기" : "결제완료",
+          order_number: orderPayload.order_number,
+          user_id: orderPayload.user_id,
+          orderer_name: orderPayload.orderer_name,
+          orderer_phone: orderPayload.orderer_phone,
+          recipient_name: orderPayload.recipient_name,
+          recipient_phone: orderPayload.recipient_phone,
+          zip_code: orderPayload.zip_code,
+          address: orderPayload.address,
+          address_detail: orderPayload.address_detail,
+          delivery_memo: orderPayload.delivery_memo,
+          items: orderPayload.items,
+          total_amount: orderPayload.total_amount,
+          payment_method: orderPayload.payment_method,
+          status: orderPayload.status,
           tracking_number: null,
         },
       ]);
@@ -261,6 +297,8 @@ export default function CheckoutPage() {
         setSubmitting(false);
         return;
       }
+    } else if (profile?.id) {
+      saveLocalOrder(orderPayload);
     }
 
     const orderInfo: OrderCompleteInfo = {
@@ -314,6 +352,33 @@ export default function CheckoutPage() {
         <p className="mt-2 text-sm text-muted">
           배송지와 결제 수단을 확인한 뒤 주문을 완료해 주세요.
         </p>
+
+        <div className="mt-4 rounded-xl border border-border bg-white px-4 py-3 text-sm">
+          {isLoggedIn ? (
+            <p className="text-foreground">
+              <span className="font-semibold text-forest-green">회원 주문</span>
+              {" · "}
+              {profile?.name}님으로 주문합니다. 주문 내역은{" "}
+              <Link href="/mypage" className="underline">
+                마이페이지
+              </Link>
+              에서 확인할 수 있습니다.
+            </p>
+          ) : (
+            <p className="text-foreground">
+              <span className="font-semibold text-deep-red">비회원 주문</span>
+              {" · "}로그인 없이 바로 구매 가능합니다. 주문 조회가 필요하면{" "}
+              <Link href="/login?redirect=/checkout" className="underline">
+                로그인
+              </Link>
+              {" / "}
+              <Link href="/signup" className="underline">
+                회원가입
+              </Link>
+              을 이용해 주세요.
+            </p>
+          )}
+        </div>
 
         <form
           onSubmit={handleSubmit}

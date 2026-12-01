@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, ShoppingBag, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { LogOut, Menu, ShoppingBag, UserRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCartStore } from "@/store/cartStore";
 
 const navItems = [
@@ -15,6 +16,8 @@ const navItems = [
 
 export default function Header() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { isLoggedIn, profile, signOut, loading } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const openCart = useCartStore((s) => s.openCart);
@@ -53,6 +56,12 @@ export default function Header() {
     }
   };
 
+  const handleLogout = async () => {
+    setMobileOpen(false);
+    await signOut();
+    router.push("/");
+  };
+
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-cream/95 backdrop-blur-md safe-pt">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
@@ -69,7 +78,7 @@ export default function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-7 md:flex">
+        <nav className="hidden items-center gap-6 lg:flex">
           {navItems.map((item) => (
             <Link
               key={item.href}
@@ -82,7 +91,37 @@ export default function Header() {
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          {!loading &&
+            (isLoggedIn ? (
+              <>
+                <Link
+                  href="/mypage"
+                  className="hidden h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-foreground transition-colors hover:bg-warm-beige sm:inline-flex"
+                >
+                  <UserRound className="h-4 w-4" />
+                  <span className="max-w-20 truncate">
+                    {profile?.name || "마이페이지"}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="로그아웃"
+                  className="hidden h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige sm:inline-flex"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </>
+            ) : (
+              <Link
+                href="/login"
+                className="hidden h-11 items-center rounded-full px-3 text-sm font-semibold text-forest-green transition-colors hover:bg-warm-beige sm:inline-flex"
+              >
+                로그인
+              </Link>
+            ))}
+
           <button
             type="button"
             onClick={() => {
@@ -102,7 +141,7 @@ export default function Header() {
 
           <button
             type="button"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige lg:hidden"
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? "메뉴 닫기" : "메뉴 열기"}
@@ -113,7 +152,7 @@ export default function Header() {
       </div>
 
       {mobileOpen && (
-        <nav className="border-t border-border bg-cream px-4 py-3 md:hidden">
+        <nav className="border-t border-border bg-cream px-4 py-3 lg:hidden">
           <ul className="flex flex-col gap-1 pb-[max(0.5rem,var(--safe-bottom))]">
             {navItems.map((item) => (
               <li key={item.href}>
@@ -126,6 +165,59 @@ export default function Header() {
                 </Link>
               </li>
             ))}
+            <li className="my-1 border-t border-border" />
+            {isLoggedIn ? (
+              <>
+                <li>
+                  <Link
+                    href="/mypage"
+                    onClick={() => setMobileOpen(false)}
+                    className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
+                  >
+                    마이페이지
+                  </Link>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="block w-full rounded-lg px-3 py-3.5 text-left text-base font-medium text-foreground hover:bg-warm-beige"
+                  >
+                    로그아웃
+                  </button>
+                </li>
+              </>
+            ) : (
+              <>
+                <li>
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileOpen(false)}
+                    className="block rounded-lg px-3 py-3.5 text-base font-semibold text-forest-green hover:bg-warm-beige"
+                  >
+                    로그인
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/signup"
+                    onClick={() => setMobileOpen(false)}
+                    className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
+                  >
+                    회원가입
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/checkout"
+                    onClick={() => setMobileOpen(false)}
+                    className="block rounded-lg px-3 py-3.5 text-base font-medium text-deep-red hover:bg-warm-beige"
+                  >
+                    비회원 구매하기
+                  </Link>
+                </li>
+              </>
+            )}
           </ul>
         </nav>
       )}

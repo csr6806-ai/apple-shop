@@ -20,6 +20,7 @@ export interface OrderItemJson {
 export interface OrderRow {
   id: string;
   order_number: string;
+  user_id: string | null;
   orderer_name: string;
   orderer_phone: string;
   recipient_name: string;
