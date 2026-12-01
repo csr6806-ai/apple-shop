@@ -9,7 +9,7 @@ import type { OrderCompleteInfo } from "@/types";
 function KakaoSuccessInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const clearCart = useCartStore((s) => s.clearCart);
+  const finishCheckout = useCartStore((s) => s.finishCheckout);
   const [message, setMessage] = useState("카카오페이 결제 승인 중...");
   const [failed, setFailed] = useState(false);
 
@@ -44,7 +44,7 @@ function KakaoSuccessInner() {
           "apple-shop-last-order",
           JSON.stringify(data.order),
         );
-        clearCart();
+        finishCheckout();
         router.replace("/order-complete");
       } catch {
         if (!cancelled) {
@@ -57,7 +57,7 @@ function KakaoSuccessInner() {
     return () => {
       cancelled = true;
     };
-  }, [searchParams, clearCart, router]);
+  }, [searchParams, finishCheckout, router]);
 
   return (
     <div className="mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center px-4 py-20 text-center">

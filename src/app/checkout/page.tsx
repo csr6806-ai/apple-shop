@@ -81,9 +81,15 @@ function CheckoutPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { profile, isLoggedIn } = useAuth();
-  const items = useCartStore((s) => s.items);
-  const clearCart = useCartStore((s) => s.clearCart);
+  const allItems = useCartStore((s) => s.items);
+  const checkoutProductIds = useCartStore((s) => s.checkoutProductIds);
+  const finishCheckout = useCartStore((s) => s.finishCheckout);
   const setAddressDraft = useCartStore((s) => s.setAddressDraft);
+  const items = useMemo(() => {
+    if (!checkoutProductIds || checkoutProductIds.length === 0) return allItems;
+    const allow = new Set(checkoutProductIds);
+    return allItems.filter((item) => allow.has(item.product.id));
+  }, [allItems, checkoutProductIds]);
   const detailRef = useRef<HTMLInputElement>(null);
   const draftApplied = useRef(false);
 
@@ -462,7 +468,7 @@ function CheckoutPageInner() {
     };
 
     sessionStorage.setItem("apple-shop-last-order", JSON.stringify(orderInfo));
-    clearCart();
+    finishCheckout();
     router.push("/order-complete");
   };
 
@@ -502,6 +508,11 @@ function CheckoutPageInner() {
           {giftMode
             ? "받는 분 주소와 메시지 카드를 작성한 뒤 결제를 완료해 주세요."
             : "배송지와 결제 수단을 확인한 뒤 주문을 완료해 주세요."}
+          {checkoutProductIds &&
+          checkoutProductIds.length > 0 &&
+          checkoutProductIds.length < allItems.length
+            ? ` (선택 ${items.length}개 상품 · 나머지는 장바구니에 유지)`
+            : ""}
         </p>
 
         <div className="mt-4 rounded-xl border border-border bg-white px-4 py-3 text-sm">
