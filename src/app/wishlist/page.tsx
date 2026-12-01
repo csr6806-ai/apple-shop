@@ -2,10 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Heart } from "lucide-react";
+import { Heart, ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useToastStore } from "@/store/toastStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 
 export default function WishlistPage() {
@@ -14,6 +16,8 @@ export default function WishlistPage() {
   const getProducts = useWishlistStore((s) => s.getProducts);
   const toggle = useWishlistStore((s) => s.toggle);
   const addItem = useCartStore((s) => s.addItem);
+  const openCart = useCartStore((s) => s.openCart);
+  const showToast = useToastStore((s) => s.show);
 
   useEffect(() => {
     setMounted(true);
@@ -21,17 +25,61 @@ export default function WishlistPage() {
 
   const products = mounted ? getProducts() : [];
 
+  const addAll = () => {
+    if (products.length === 0) return;
+    for (const product of products) addItem(product, 1, { keepOpen: true });
+    showToast(`${products.length}개 상품을 장바구니에 담았습니다`, {
+      label: "장바구니",
+      onClick: () => openCart(),
+    });
+  };
+
   return (
     <div className="bg-cream px-4 py-12 sm:px-6 sm:py-16">
       <div className="mx-auto max-w-6xl">
-        <p className="text-sm font-semibold tracking-wide text-deep-red">찜 목록</p>
-        <h1 className="mt-2 text-3xl font-bold text-foreground">관심 상품</h1>
-        <p className="mt-3 text-sm text-muted">
-          하트로 담아 둔 상품입니다. 장바구니로 바로 옮길 수 있어요.
-        </p>
+        <Breadcrumbs
+          items={[
+            { label: "홈", href: "/" },
+            { label: "찜 목록" },
+          ]}
+        />
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold tracking-wide text-deep-red">
+              찜 목록
+            </p>
+            <h1 className="mt-2 text-3xl font-bold text-foreground">관심 상품</h1>
+            <p className="mt-3 text-sm text-muted">
+              하트로 담아 둔 상품입니다. 장바구니로 바로 옮길 수 있어요.
+            </p>
+          </div>
+          {mounted && products.length > 0 && (
+            <button
+              type="button"
+              onClick={addAll}
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-deep-red px-4 text-sm font-semibold text-white hover:bg-deep-red-dark"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              전체 장바구니 담기
+            </button>
+          )}
+        </div>
 
         {!mounted ? (
-          <p className="mt-10 text-sm text-muted">불러오는 중...</p>
+          <ul className="mt-8 space-y-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <li
+                key={i}
+                className="flex gap-4 border border-border bg-white p-4"
+              >
+                <div className="h-20 w-20 shrink-0 skeleton" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-40 max-w-full skeleton rounded" />
+                  <div className="h-4 w-24 skeleton rounded" />
+                </div>
+              </li>
+            ))}
+          </ul>
         ) : products.length === 0 ? (
           <div className="mt-10 border border-border bg-white px-6 py-16 text-center">
             <Heart className="mx-auto h-10 w-10 text-muted" />
@@ -84,22 +132,34 @@ export default function WishlistPage() {
                     >
                       {product.name}
                     </Link>
-                    <p className="mt-1 text-sm text-deep-red font-semibold">
+                    <p className="mt-1 text-sm font-semibold text-deep-red">
                       {formatPrice(product.price)}
+                    </p>
+                    <p className="mt-1 line-clamp-1 text-xs text-muted">
+                      {product.shortDescription}
                     </p>
                   </div>
                 </div>
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => addItem(product, 1)}
+                    onClick={() => {
+                      addItem(product, 1);
+                      showToast(`${product.name}을(를) 담았습니다`, {
+                        label: "장바구니",
+                        onClick: () => openCart(),
+                      });
+                    }}
                     className="h-10 rounded-lg bg-deep-red px-4 text-sm font-semibold text-white"
                   >
                     장바구니
                   </button>
                   <button
                     type="button"
-                    onClick={() => toggle(product.id)}
+                    onClick={() => {
+                      toggle(product.id);
+                      showToast("찜을 해제했습니다");
+                    }}
                     className="h-10 rounded-lg border border-border px-4 text-sm font-semibold"
                   >
                     삭제

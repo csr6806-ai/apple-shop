@@ -1,11 +1,12 @@
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
 import { formatPrice, getProductById, products } from "@/data/products";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import ProductPurchasePanel from "@/components/products/ProductPurchasePanel";
 import ProductReviews from "@/components/products/ProductReviews";
+import ProductShareButton from "@/components/products/ProductShareButton";
 import RelatedProducts from "@/components/products/RelatedProducts";
 
 interface PageProps {
@@ -45,17 +46,19 @@ export default async function ProductDetailPage({ params }: PageProps) {
   return (
     <div className="bg-cream">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-        <nav className="text-xs text-muted">
-          <Link href="/" className="hover:text-foreground">
-            홈
-          </Link>
-          <span className="mx-2">/</span>
-          <Link href="/products" className="hover:text-foreground">
-            사과구매
-          </Link>
-          <span className="mx-2">/</span>
-          <span className="text-foreground">{product.name}</span>
-        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Breadcrumbs
+            items={[
+              { label: "홈", href: "/" },
+              { label: "사과구매", href: "/products" },
+              { label: product.name },
+            ]}
+          />
+          <ProductShareButton
+            title={product.name}
+            text={product.shortDescription}
+          />
+        </div>
 
         <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:gap-12">
           <div className="relative aspect-[4/3] overflow-hidden border border-border bg-white">

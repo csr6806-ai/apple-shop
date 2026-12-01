@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Heart } from "lucide-react";
+import { useState } from "react";
 import type { Product } from "@/types";
 import { formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
@@ -16,13 +17,18 @@ interface ProductCardProps {
 
 export default function ProductCard({ product, onOpen }: ProductCardProps) {
   const addItem = useCartStore((s) => s.addItem);
+  const openCart = useCartStore((s) => s.openCart);
   const showToast = useToastStore((s) => s.show);
   const toggleWish = useWishlistStore((s) => s.toggle);
   const wished = useWishlistStore((s) => s.has(product.id));
+  const [imgLoaded, setImgLoaded] = useState(false);
 
   return (
     <article className="group flex flex-col overflow-hidden border border-border bg-white transition-shadow hover:shadow-md">
-      <div className="relative aspect-[4/3] w-full overflow-hidden">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-warm-beige">
+        {!imgLoaded && (
+          <div className="skeleton absolute inset-0" aria-hidden />
+        )}
         <Link href={`/products/${product.id}`} className="absolute inset-0 z-[1]">
           <span className="sr-only">{product.name} 상세 보기</span>
         </Link>
@@ -30,8 +36,11 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
           src={product.image}
           alt={product.name}
           fill
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          className={`object-cover transition-[transform,opacity] duration-500 group-hover:scale-105 ${
+            imgLoaded ? "opacity-100" : "opacity-0"
+          }`}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 280px"
+          onLoad={() => setImgLoaded(true)}
         />
         {product.badge && (
           <span
@@ -46,9 +55,17 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
           type="button"
           onClick={(e) => {
             e.preventDefault();
+            const next = !wished;
             toggleWish(product.id);
+            showToast(
+              next ? "찜 목록에 추가했습니다" : "찜을 해제했습니다",
+              next
+                ? { label: "찜 보기", href: "/wishlist" }
+                : null,
+            );
           }}
           aria-label={wished ? "찜 해제" : "찜하기"}
+          aria-pressed={wished}
           className={`absolute right-3 top-3 z-[2] flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-sm ${
             wished ? "text-deep-red" : "text-muted"
           }`}
@@ -83,7 +100,10 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
               onClick={(e) => {
                 e.stopPropagation();
                 addItem(product, 1);
-                showToast(`${product.name}을(를) 장바구니에 담았습니다`);
+                showToast(`${product.name}을(를) 담았습니다`, {
+                  label: "장바구니",
+                  onClick: () => openCart(),
+                });
               }}
               className="flex h-11 items-center justify-center rounded-lg border border-deep-red bg-white text-sm font-semibold text-deep-red transition-colors hover:bg-deep-red hover:text-white"
             >

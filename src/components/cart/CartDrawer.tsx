@@ -68,6 +68,8 @@ export default function CartDrawer() {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
+    const closeBtn = document.getElementById("cart-drawer-close");
+    closeBtn?.focus();
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKeyDown);
@@ -126,7 +128,7 @@ export default function CartDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-[70]">
+    <div className="fixed inset-0 z-[70]" role="presentation">
       <button
         type="button"
         aria-label="장바구니 닫기"
@@ -134,9 +136,17 @@ export default function CartDrawer() {
         onClick={closeCart}
       />
 
-      <aside className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-white shadow-2xl animate-drawer-in drawer-height sm:max-w-md">
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-drawer-title"
+        className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-white shadow-2xl animate-drawer-in drawer-height sm:max-w-md"
+      >
         <div className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-5 sm:py-4 safe-pt">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
+          <h2
+            id="cart-drawer-title"
+            className="flex items-center gap-2 text-lg font-bold text-foreground"
+          >
             <ShoppingBag className="h-5 w-5" />
             장바구니
             {items.length > 0 && (
@@ -146,6 +156,7 @@ export default function CartDrawer() {
             )}
           </h2>
           <button
+            id="cart-drawer-close"
             type="button"
             onClick={closeCart}
             aria-label="닫기"
@@ -159,11 +170,19 @@ export default function CartDrawer() {
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex flex-col items-center px-6 py-10 text-center">
               <ShoppingBag className="h-12 w-12 text-border" />
-              <p className="mt-4 text-sm text-muted">
-                장바구니가 비어 있습니다.
-                <br />
-                아래에서 바로 상품을 담아보세요.
+              <p className="mt-4 text-sm font-semibold text-foreground">
+                장바구니가 비어 있습니다
               </p>
+              <p className="mt-1 text-sm text-muted">
+                아래에서 바로 담거나, 상품 목록으로 이동해 보세요.
+              </p>
+              <Link
+                href="/products"
+                onClick={closeCart}
+                className="mt-5 inline-flex h-10 items-center rounded-lg bg-deep-red px-4 text-sm font-semibold text-white"
+              >
+                상품 보러가기
+              </Link>
             </div>
             <div className="flex-1 overflow-y-auto">
               <CartAddPanel defaultOpen />

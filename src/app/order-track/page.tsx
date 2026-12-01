@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import TrackingStepper from "@/components/order/TrackingStepper";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { formatPrice } from "@/data/products";
 import { paymentLabels } from "@/data/payments";
+import { formatPhoneInput } from "@/lib/checkout-validation";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
-import type { OrderRow } from "@/types";
+import type { OrderCompleteInfo, OrderRow } from "@/types";
 
 function normalizePhone(value: string) {
   return value.replace(/\D/g, "");
@@ -18,6 +20,21 @@ export default function OrderTrackPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [order, setOrder] = useState<OrderRow | null>(null);
+  const [hint, setHint] = useState("");
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("apple-shop-last-order");
+      if (!raw) return;
+      const last = JSON.parse(raw) as OrderCompleteInfo;
+      if (last.orderNumber) {
+        setOrderNumber(last.orderNumber);
+        setHint("최근 주문번호가 자동으로 입력되었습니다.");
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -56,7 +73,9 @@ export default function OrderTrackPage() {
     );
 
     if (!matched) {
-      setError("일치하는 주문을 찾지 못했습니다. 주문번호·연락처를 확인해 주세요.");
+      setError(
+        "일치하는 주문을 찾지 못했습니다. 주문번호·연락처를 확인해 주세요.",
+      );
       setLoading(false);
       return;
     }
@@ -68,14 +87,23 @@ export default function OrderTrackPage() {
   return (
     <div className="bg-cream px-4 py-12 sm:px-6 sm:py-16">
       <div className="mx-auto max-w-xl">
-        <p className="text-sm font-semibold tracking-wide text-forest-green">
+        <Breadcrumbs
+          items={[
+            { label: "홈", href: "/" },
+            { label: "주문조회" },
+          ]}
+        />
+        <p className="mt-4 text-sm font-semibold tracking-wide text-forest-green">
           주문·배송 조회
         </p>
         <h1 className="mt-2 text-3xl font-bold text-foreground">비회원 주문조회</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
           주문 완료 시 안내된 주문번호와 주문자(또는 수령인) 연락처로 배송 상태를
           확인할 수 있습니다. 회원은{" "}
-          <Link href="/mypage" className="font-semibold text-deep-red underline-offset-2 hover:underline">
+          <Link
+            href="/mypage"
+            className="font-semibold text-deep-red underline-offset-2 hover:underline"
+          >
             마이페이지
           </Link>
           에서도 조회 가능합니다.
@@ -89,24 +117,31 @@ export default function OrderTrackPage() {
             주문번호
             <input
               value={orderNumber}
-              onChange={(e) => setOrderNumber(e.target.value)}
-              placeholder="예: BW-20261202-XXXX"
+              onChange={(e) => {
+                setOrderNumber(e.target.value);
+                setHint("");
+              }}
+              placeholder="예: AI12345678"
               required
+              autoComplete="off"
               className="mt-2 w-full rounded-lg border border-border bg-cream px-3 py-3 outline-none focus:border-forest-green"
             />
           </label>
+          {hint && <p className="text-xs text-forest-green">{hint}</p>}
           <label className="block text-sm font-medium">
             연락처
             <input
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
               placeholder="010-0000-0000"
+              inputMode="numeric"
               required
+              autoComplete="tel"
               className="mt-2 w-full rounded-lg border border-border bg-cream px-3 py-3 outline-none focus:border-forest-green"
             />
           </label>
           {error && (
-            <p className="rounded-lg bg-deep-red/10 px-3 py-2 text-sm text-deep-red">
+            <p className="rounded-lg bg-deep-red/10 px-3 py-2 text-sm text-deep-red" role="alert">
               {error}
             </p>
           )}
@@ -120,7 +155,7 @@ export default function OrderTrackPage() {
         </form>
 
         {order && (
-          <div className="mt-6 space-y-4 border border-border bg-white p-5 sm:p-6">
+          <div className="mt-6 space-y-4 border border-border bg-white p-5 sm:p-6 animate-fade-up">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-foreground">

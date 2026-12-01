@@ -2,19 +2,33 @@
 
 import { ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { FAQ_CATEGORIES, getFaqCategoryLabel } from "@/data/faq";
 import { filterFaqs, getSeedFaqs, sortFaqs } from "@/lib/faqs";
 import type { FaqCategory, FaqItem } from "@/types";
 
 type CategoryFilter = FaqCategory | "all";
 
-export default function FAQ() {
+function isFaqCategory(value: string | null): value is FaqCategory {
+  return FAQ_CATEGORIES.some((c) => c.id === value && c.id !== "all");
+}
+
+function FAQInner() {
+  const searchParams = useSearchParams();
   const [items, setItems] = useState<FaqItem[]>(() => getSeedFaqs(true));
   const [source, setSource] = useState<"seed" | "db">("seed");
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<CategoryFilter>("all");
+  const [category, setCategory] = useState<CategoryFilter>(() => {
+    const cat = searchParams.get("cat");
+    return isFaqCategory(cat) ? cat : "all";
+  });
   const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const cat = searchParams.get("cat");
+    if (isFaqCategory(cat)) setCategory(cat);
+  }, [searchParams]);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,5 +172,22 @@ export default function FAQ() {
         </div>
       </div>
     </section>
+  );
+}
+
+export default function FAQ() {
+  return (
+    <Suspense
+      fallback={
+        <section id="faq" className="scroll-mt-20 bg-white py-16 sm:py-20">
+          <div className="mx-auto max-w-3xl px-4 sm:px-6">
+            <div className="mx-auto h-8 w-48 skeleton rounded" />
+            <div className="mt-8 h-12 skeleton rounded-lg" />
+          </div>
+        </section>
+      }
+    >
+      <FAQInner />
+    </Suspense>
   );
 }

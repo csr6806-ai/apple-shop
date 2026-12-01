@@ -9,12 +9,19 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCartStore } from "@/store/cartStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 
+function navActive(pathname: string, href: string) {
+  if (href.startsWith("/#")) return pathname === "/";
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const { isLoggedIn, profile, signOut, loading } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const openCart = useCartStore((s) => s.openCart);
   const itemCount = useCartStore((s) =>
     s.items.reduce((sum, item) => sum + item.quantity, 0),
@@ -38,6 +45,13 @@ export default function Header() {
     };
   }, [mobileOpen]);
 
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   const badgeCount = mounted ? itemCount : 0;
 
   const handleNavClick = (
@@ -59,7 +73,13 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-cream/95 backdrop-blur-md safe-pt">
+    <header
+      className={`sticky top-0 z-50 border-b bg-cream/95 backdrop-blur-md safe-pt transition-[border-color,box-shadow] ${
+        scrolled
+          ? "border-border shadow-sm"
+          : "border-transparent shadow-none"
+      }`}
+    >
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
         <Link
           href="/"
@@ -75,17 +95,25 @@ export default function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-5 xl:flex">
-          {SITE_NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={(e) => handleNavClick(e, item.href)}
-              className="text-sm font-medium text-foreground/80 transition-colors hover:text-deep-red"
-            >
-              {item.label}
-            </Link>
-          ))}
+        <nav className="hidden items-center gap-1 xl:flex" aria-label="주요 메뉴">
+          {SITE_NAV.map((item) => {
+            const active = navActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={(e) => handleNavClick(e, item.href)}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-deep-red/10 text-deep-red"
+                    : "text-foreground/80 hover:bg-warm-beige hover:text-deep-red"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
@@ -122,7 +150,10 @@ export default function Header() {
           <Link
             href="/wishlist"
             aria-label="찜 목록"
-            className="relative flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige"
+            aria-current={pathname === "/wishlist" ? "page" : undefined}
+            className={`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-warm-beige ${
+              pathname === "/wishlist" ? "bg-warm-beige text-deep-red" : "text-foreground"
+            }`}
             onClick={() => setMobileOpen(false)}
           >
             <Heart className="h-5 w-5" />
@@ -139,7 +170,7 @@ export default function Header() {
               setMobileOpen(false);
               openCart();
             }}
-            aria-label="장바구니 열기"
+            aria-label={`장바구니 열기${badgeCount ? `, ${badgeCount}개` : ""}`}
             className="relative flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige"
           >
             <ShoppingBag className="h-5 w-5" />
@@ -155,6 +186,7 @@ export default function Header() {
             className="flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige xl:hidden"
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
+            aria-controls="mobile-nav"
             aria-label={mobileOpen ? "메뉴 닫기" : "메뉴 열기"}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -163,19 +195,29 @@ export default function Header() {
       </div>
 
       {mobileOpen && (
-        <nav className="border-t border-border bg-cream px-4 py-3 xl:hidden">
+        <nav
+          id="mobile-nav"
+          className="border-t border-border bg-cream px-4 py-3 xl:hidden"
+          aria-label="모바일 메뉴"
+        >
           <ul className="flex flex-col gap-1 pb-[max(0.5rem,var(--safe-bottom))]">
-            {SITE_NAV.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={(e) => handleNavClick(e, item.href)}
-                  className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground transition-colors hover:bg-warm-beige active:bg-warm-beige"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
+            {SITE_NAV.map((item) => {
+              const active = navActive(pathname, item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={(e) => handleNavClick(e, item.href)}
+                    aria-current={active ? "page" : undefined}
+                    className={`block rounded-lg px-3 py-3.5 text-base font-medium transition-colors hover:bg-warm-beige active:bg-warm-beige ${
+                      active ? "bg-deep-red/10 text-deep-red" : "text-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
             <li className="my-1 border-t border-border" />
             {isLoggedIn ? (
               <>
