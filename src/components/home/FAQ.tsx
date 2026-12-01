@@ -201,15 +201,33 @@ function FAQInner({
               </p>
             </div>
           ) : (
-            visible.map((item) => {
+            visible.map((item, index) => {
               const isOpen = openId === item.id;
+              const panelId = `faq-panel-${item.id}`;
+              const buttonId = `faq-btn-${item.id}`;
               return (
                 <div key={item.id}>
                   <div className="flex items-start gap-2">
                     <button
+                      id={buttonId}
                       type="button"
                       onClick={() => setOpenId(isOpen ? null : item.id)}
+                      onKeyDown={(e) => {
+                        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                        e.preventDefault();
+                        const nextIndex =
+                          e.key === "ArrowDown"
+                            ? Math.min(visible.length - 1, index + 1)
+                            : Math.max(0, index - 1);
+                        const next = visible[nextIndex];
+                        if (!next) return;
+                        setOpenId(next.id);
+                        window.requestAnimationFrame(() => {
+                          document.getElementById(`faq-btn-${next.id}`)?.focus();
+                        });
+                      }}
                       aria-expanded={isOpen}
+                      aria-controls={panelId}
                       className="flex min-w-0 flex-1 items-center justify-between gap-4 py-5 text-left"
                     >
                       <span>
@@ -228,6 +246,10 @@ function FAQInner({
                     </button>
                   </div>
                   <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={buttonId}
+                    hidden={!isOpen}
                     className={`grid transition-all duration-300 ${
                       isOpen ? "grid-rows-[1fr] pb-5" : "grid-rows-[0fr]"
                     }`}

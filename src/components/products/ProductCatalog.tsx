@@ -157,9 +157,9 @@ function ProductCatalogInner({
                 type="button"
                 onClick={() => setCategory(cat)}
                 aria-pressed={category === cat}
-                className={`h-9 rounded-full px-3.5 text-sm font-semibold transition-colors ${
+                className={`h-9 rounded-full px-3.5 text-sm font-semibold transition-all duration-200 ${
                   category === cat
-                    ? "bg-deep-red text-white"
+                    ? "scale-[1.03] bg-deep-red text-white shadow-sm"
                     : "border border-border bg-white text-foreground hover:bg-warm-beige"
                 }`}
               >

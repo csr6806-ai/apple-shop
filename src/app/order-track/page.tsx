@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import TrackingStepper from "@/components/order/TrackingStepper";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import CopyTextButton from "@/components/ui/CopyTextButton";
@@ -15,7 +16,8 @@ function normalizePhone(value: string) {
   return value.replace(/\D/g, "");
 }
 
-export default function OrderTrackPage() {
+function OrderTrackPageInner() {
+  const searchParams = useSearchParams();
   const [orderNumber, setOrderNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,8 +27,18 @@ export default function OrderTrackPage() {
 
   useEffect(() => {
     try {
+      const fromQuery = searchParams.get("order")?.trim();
       const savedPhone = sessionStorage.getItem("apple-shop-track-phone");
       if (savedPhone) setPhone(savedPhone);
+      if (fromQuery) {
+        setOrderNumber(fromQuery);
+        setHint(
+          savedPhone
+            ? "주문번호·연락처가 자동으로 입력되었습니다. 조회를 눌러 주세요."
+            : "주문번호가 자동으로 입력되었습니다. 연락처를 입력 후 조회해 주세요.",
+        );
+        return;
+      }
       const raw = sessionStorage.getItem("apple-shop-last-order");
       if (!raw) {
         if (savedPhone) {
@@ -46,7 +58,7 @@ export default function OrderTrackPage() {
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [searchParams]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -199,5 +211,19 @@ export default function OrderTrackPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function OrderTrackPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="bg-cream px-4 py-20 text-center text-sm text-muted sm:px-6">
+          주문조회 화면을 불러오는 중...
+        </div>
+      }
+    >
+      <OrderTrackPageInner />
+    </Suspense>
   );
 }

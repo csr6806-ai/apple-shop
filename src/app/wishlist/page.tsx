@@ -3,18 +3,24 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
 import { useToastStore } from "@/store/toastStore";
 import { useWishlistStore } from "@/store/wishlistStore";
+import type { Product } from "@/types";
+
+type WishSort = "recent" | "price-asc" | "price-desc" | "name";
 
 export default function WishlistPage() {
   const [mounted, setMounted] = useState(false);
+  const [sort, setSort] = useState<WishSort>("recent");
+  const [confirmClear, setConfirmClear] = useState(false);
   const ids = useWishlistStore((s) => s.ids);
   const getProducts = useWishlistStore((s) => s.getProducts);
   const toggle = useWishlistStore((s) => s.toggle);
+  const clear = useWishlistStore((s) => s.clear);
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
   const showToast = useToastStore((s) => s.show);
@@ -23,7 +29,15 @@ export default function WishlistPage() {
     setMounted(true);
   }, []);
 
-  const products = mounted ? getProducts() : [];
+  const products = useMemo(() => {
+    if (!mounted) return [] as Product[];
+    const list = [...getProducts()];
+    if (sort === "price-asc") list.sort((a, b) => a.price - b.price);
+    if (sort === "price-desc") list.sort((a, b) => b.price - a.price);
+    if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    // recent: keep wishlist store order (ids order via getProducts)
+    return list;
+  }, [mounted, getProducts, sort, ids]);
 
   const addAll = () => {
     if (products.length === 0) return;
@@ -32,6 +46,16 @@ export default function WishlistPage() {
       label: "장바구니",
       onClick: () => openCart(),
     });
+  };
+
+  const handleClear = () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    clear();
+    setConfirmClear(false);
+    showToast("찜 목록을 모두 비웠습니다");
   };
 
   return (
@@ -54,14 +78,47 @@ export default function WishlistPage() {
             </p>
           </div>
           {mounted && products.length > 0 && (
-            <button
-              type="button"
-              onClick={addAll}
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-deep-red px-4 text-sm font-semibold text-white hover:bg-deep-red-dark"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              전체 장바구니 담기
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as WishSort)}
+                aria-label="찜 목록 정렬"
+                className="h-11 rounded-lg border border-border bg-white px-3 text-sm"
+              >
+                <option value="recent">담은 순</option>
+                <option value="price-asc">낮은 가격순</option>
+                <option value="price-desc">높은 가격순</option>
+                <option value="name">이름순</option>
+              </select>
+              <button
+                type="button"
+                onClick={addAll}
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-deep-red px-4 text-sm font-semibold text-white hover:bg-deep-red-dark"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                전체 장바구니 담기
+              </button>
+              <button
+                type="button"
+                onClick={handleClear}
+                className={`inline-flex h-11 items-center rounded-lg border px-4 text-sm font-semibold ${
+                  confirmClear
+                    ? "border-deep-red bg-deep-red/10 text-deep-red"
+                    : "border-border text-muted hover:text-foreground"
+                }`}
+              >
+                {confirmClear ? "정말 전체 삭제" : "전체 삭제"}
+              </button>
+              {confirmClear && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="h-11 px-2 text-xs font-semibold text-muted underline"
+                >
+                  취소
+                </button>
+              )}
+            </div>
           )}
         </div>
 

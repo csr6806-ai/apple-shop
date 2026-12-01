@@ -183,7 +183,7 @@ export default function OrderCompletePage() {
 
         <div className="mt-8 grid gap-2 sm:grid-cols-2">
           <Link
-            href={`/order-track`}
+            href={`/order-track?order=${encodeURIComponent(order.orderNumber)}`}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-border text-sm font-semibold text-foreground hover:bg-warm-beige"
           >
             <Package className="h-4 w-4" />

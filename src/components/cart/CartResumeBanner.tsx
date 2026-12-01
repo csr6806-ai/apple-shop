@@ -1,11 +1,13 @@
 "use client";
 
 import { ShoppingBag } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
 
 export default function CartResumeBanner() {
+  const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const items = useCartStore((s) => s.items);
   const isOpen = useCartStore((s) => s.isOpen);
@@ -18,7 +20,15 @@ export default function CartResumeBanner() {
     setMounted(true);
   }, []);
 
-  if (!mounted || isOpen || items.length === 0) return null;
+  // PDP 모바일 sticky 결제바와 겹치지 않도록 상품 상세에서는 숨김
+  const onProductDetail = /^\/products\/[^/]+$/.test(pathname);
+  // 체크아웃·장바구니 성격 페이지에서도 불필요
+  const hideOn =
+    onProductDetail ||
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/order-complete");
+
+  if (!mounted || isOpen || items.length === 0 || hideOn) return null;
 
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
 

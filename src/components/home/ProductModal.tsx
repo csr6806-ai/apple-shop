@@ -4,8 +4,9 @@ import Image from "next/image";
 import { Minus, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Product } from "@/types";
-import { formatPrice } from "@/data/products";
+import { canAddToCart, formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useToastStore } from "@/store/toastStore";
 
 interface ProductModalProps {
   product: Product;
@@ -15,6 +16,8 @@ interface ProductModalProps {
 export default function ProductModal({ product, onClose }: ProductModalProps) {
   const [quantity, setQuantity] = useState(1);
   const addItem = useCartStore((s) => s.addItem);
+  const openCart = useCartStore((s) => s.openCart);
+  const showToast = useToastStore((s) => s.show);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -30,7 +33,15 @@ export default function ProductModal({ product, onClose }: ProductModalProps) {
   }, [onClose]);
 
   const handleAdd = () => {
+    if (!canAddToCart(product)) {
+      showToast("제철 한정 상품은 시즌 오픈 후 담을 수 있습니다");
+      return;
+    }
     addItem(product, quantity);
+    showToast(`${product.name} ${quantity}개를 담았습니다`, {
+      label: "장바구니",
+      onClick: () => openCart(),
+    });
     onClose();
   };
 

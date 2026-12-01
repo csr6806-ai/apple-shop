@@ -111,8 +111,22 @@ export default function MyPage() {
 
   if (loading || !isLoggedIn || !profile) {
     return (
-      <div className="px-4 py-20 text-center text-sm text-muted">
-        마이페이지를 불러오는 중...
+      <div className="bg-cream px-4 py-12 sm:px-6 sm:py-16">
+        <div className="mx-auto max-w-3xl space-y-4">
+          <div className="h-8 w-40 max-w-full skeleton rounded" />
+          <div className="h-4 w-64 max-w-full skeleton rounded" />
+          <div className="mt-6 border border-border bg-white p-5">
+            <div className="h-5 w-32 skeleton rounded" />
+            <div className="mt-4 space-y-3">
+              <div className="h-16 skeleton rounded-lg" />
+              <div className="h-16 skeleton rounded-lg" />
+              <div className="h-16 skeleton rounded-lg" />
+            </div>
+          </div>
+          <p className="pt-2 text-center text-xs text-muted">
+            마이페이지를 불러오는 중...
+          </p>
+        </div>
       </div>
     );
   }
@@ -371,9 +385,15 @@ export default function MyPage() {
               <p className="px-4 py-3 text-sm text-deep-red">{ordersError}</p>
             )}
             {ordersLoading ? (
-              <p className="px-4 py-10 text-center text-sm text-muted">
-                주문을 불러오는 중...
-              </p>
+              <ul className="space-y-3 px-4 py-4">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <li key={i} className="rounded-lg border border-border p-4">
+                    <div className="h-4 w-36 skeleton rounded" />
+                    <div className="mt-3 h-3 w-48 skeleton rounded" />
+                    <div className="mt-4 h-14 skeleton rounded-lg" />
+                  </li>
+                ))}
+              </ul>
             ) : orders.length === 0 ? (
               <div className="px-4 py-10 text-center">
                 <p className="text-sm text-muted">아직 주문 내역이 없습니다.</p>
@@ -390,6 +410,21 @@ export default function MyPage() {
               </p>
             ) : (
               <ul className="divide-y divide-border">
+                {filteredOrders.some((o) => o.status === "배송완료") && (
+                  <li className="border-b border-forest-green/20 bg-forest-green/5 px-4 py-3 text-sm text-foreground">
+                    배송 완료된 주문이 있습니다. 맛보신 소감을 남겨 주시면 다른
+                    고객에게 큰 도움이 됩니다.{" "}
+                    <Link
+                      href={`/products/${
+                        filteredOrders.find((o) => o.status === "배송완료")
+                          ?.items[0]?.productId || ""
+                      }`}
+                      className="font-semibold text-deep-red underline"
+                    >
+                      후기 쓰러 가기
+                    </Link>
+                  </li>
+                )}
                 {filteredOrders.map((order) => (
                   <li key={order.id} className="px-4 py-4">
                     <div className="flex items-start justify-between gap-3">

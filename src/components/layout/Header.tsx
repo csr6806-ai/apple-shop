@@ -61,8 +61,17 @@ export default function Header() {
     if (!mobileOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const first = document.querySelector<HTMLElement>(
+      "#mobile-nav a, #mobile-nav button",
+    );
+    first?.focus();
     return () => {
       document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
     };
   }, [mobileOpen]);
 
@@ -229,103 +238,118 @@ export default function Header() {
       </div>
 
       {mobileOpen && (
-        <nav
-          id="mobile-nav"
-          className="border-t border-border bg-cream px-4 py-3 xl:hidden"
-          aria-label="모바일 메뉴"
-        >
-          <ul className="flex flex-col gap-1 pb-[max(0.5rem,var(--safe-bottom))]">
-            {SITE_NAV.map((item) => {
-              const active = navActive(pathname, item.href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={(e) => handleNavClick(e, item.href)}
-                    aria-current={active ? "page" : undefined}
-                    className={`block rounded-lg px-3 py-3.5 text-base font-medium transition-colors hover:bg-warm-beige active:bg-warm-beige ${
-                      active ? "bg-deep-red/10 text-deep-red" : "text-foreground"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              );
-            })}
-            <li className="my-1 border-t border-border" />
-            {isLoggedIn ? (
-              <>
-                <li>
-                  <Link
-                    href="/mypage"
-                    onClick={() => setMobileOpen(false)}
-                    className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
-                  >
-                    마이페이지
-                  </Link>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="block w-full rounded-lg px-3 py-3.5 text-left text-base font-medium text-foreground hover:bg-warm-beige"
-                  >
-                    로그아웃
-                  </button>
-                </li>
-              </>
-            ) : (
-              <>
-                <li>
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileOpen(false)}
-                    className="block rounded-lg px-3 py-3.5 text-base font-semibold text-forest-green hover:bg-warm-beige"
-                  >
-                    로그인
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/signup"
-                    onClick={() => setMobileOpen(false)}
-                    className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
-                  >
-                    회원가입
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/checkout"
-                    onClick={() => setMobileOpen(false)}
-                    className="block rounded-lg px-3 py-3.5 text-base font-medium text-deep-red hover:bg-warm-beige"
-                  >
-                    비회원 구매하기
-                  </Link>
-                </li>
-              </>
+        <div className="xl:hidden">
+          <button
+            type="button"
+            aria-label="메뉴 닫기"
+            className="fixed inset-0 z-40 bg-black/40 animate-overlay-in"
+            onClick={() => setMobileOpen(false)}
+          />
+          <nav
+            id="mobile-nav"
+            className="relative z-50 max-h-[min(75vh,32rem)] overflow-y-auto border-t border-border bg-cream px-4 py-3 shadow-lg"
+            aria-label="모바일 메뉴"
+          >
+            {isLoggedIn && profile?.name && (
+              <p className="mb-2 rounded-lg bg-warm-beige/80 px-3 py-2 text-sm text-foreground">
+                <span className="font-semibold">{profile.name}</span>님, 환영합니다
+              </p>
             )}
-            <li className="my-1 border-t border-border" />
-            <li>
-              <Link
-                href="/support/faq"
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
-              >
-                FAQ 전체
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/support/inquiry"
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
-              >
-                이메일 문의
-              </Link>
-            </li>
-          </ul>
-        </nav>
+            <ul className="flex flex-col gap-1 pb-[max(0.5rem,var(--safe-bottom))]">
+              {SITE_NAV.map((item) => {
+                const active = navActive(pathname, item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={(e) => handleNavClick(e, item.href)}
+                      aria-current={active ? "page" : undefined}
+                      className={`block rounded-lg px-3 py-3.5 text-base font-medium transition-colors hover:bg-warm-beige active:bg-warm-beige ${
+                        active
+                          ? "bg-deep-red/10 text-deep-red"
+                          : "text-foreground"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+              <li className="my-1 border-t border-border" />
+              {isLoggedIn ? (
+                <>
+                  <li>
+                    <Link
+                      href="/mypage"
+                      onClick={() => setMobileOpen(false)}
+                      className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
+                    >
+                      마이페이지
+                    </Link>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="block w-full rounded-lg px-3 py-3.5 text-left text-base font-medium text-foreground hover:bg-warm-beige"
+                    >
+                      로그아웃
+                    </button>
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li>
+                    <Link
+                      href="/login"
+                      onClick={() => setMobileOpen(false)}
+                      className="block rounded-lg px-3 py-3.5 text-base font-semibold text-forest-green hover:bg-warm-beige"
+                    >
+                      로그인
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/signup"
+                      onClick={() => setMobileOpen(false)}
+                      className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
+                    >
+                      회원가입
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/checkout"
+                      onClick={() => setMobileOpen(false)}
+                      className="block rounded-lg px-3 py-3.5 text-base font-medium text-deep-red hover:bg-warm-beige"
+                    >
+                      비회원 구매하기
+                    </Link>
+                  </li>
+                </>
+              )}
+              <li className="my-1 border-t border-border" />
+              <li>
+                <Link
+                  href="/support/faq"
+                  onClick={() => setMobileOpen(false)}
+                  className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
+                >
+                  FAQ 전체
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/support/inquiry"
+                  onClick={() => setMobileOpen(false)}
+                  className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
+                >
+                  이메일 문의
+                </Link>
+              </li>
+            </ul>
+          </nav>
+        </div>
       )}
     </header>
   );
