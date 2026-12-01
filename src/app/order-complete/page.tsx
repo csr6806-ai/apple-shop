@@ -3,14 +3,9 @@
 import Link from "next/link";
 import { CheckCircle2, Home, Package } from "lucide-react";
 import { useEffect, useState } from "react";
+import { BANK_ACCOUNT, paymentLabels } from "@/data/payments";
 import { formatPrice } from "@/data/products";
-import type { OrderCompleteInfo, PaymentMethod } from "@/types";
-
-const paymentLabels: Record<PaymentMethod, string> = {
-  bank: "무통장입금",
-  card: "신용카드",
-  kakaopay: "카카오페이",
-};
+import type { OrderCompleteInfo } from "@/types";
 
 export default function OrderCompletePage() {
   const [order, setOrder] = useState<OrderCompleteInfo | null>(null);
@@ -62,15 +57,22 @@ export default function OrderCompletePage() {
     weekday: "short",
   });
 
+  const isBank = order.paymentMethod === "bank";
+
   return (
     <div className="bg-cream px-4 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-xl border border-border bg-white p-6 text-center sm:p-10">
-        <CheckCircle2 className="mx-auto h-14 w-14 text-forest-green" strokeWidth={1.5} />
+        <CheckCircle2
+          className="mx-auto h-14 w-14 text-forest-green"
+          strokeWidth={1.5}
+        />
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           주문이 완료되었습니다
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          신선한 사과를 정성껏 포장해 보내드리겠습니다.
+          {isBank
+            ? "입금이 확인되면 바로 수확·포장 후 발송해 드립니다."
+            : "결제가 접수되었습니다. 신선한 사과를 정성껏 포장해 보내드리겠습니다."}
         </p>
 
         <div className="mt-8 space-y-3 rounded-xl bg-warm-beige/70 p-5 text-left text-sm">
@@ -82,6 +84,13 @@ export default function OrderCompletePage() {
             <span className="text-muted">결제 수단</span>
             <span className="font-medium text-foreground">
               {paymentLabels[order.paymentMethod]}
+              {order.cardInstallment
+                ? ` · ${
+                    order.cardInstallment === "0"
+                      ? "일시불"
+                      : `${order.cardInstallment}개월`
+                  }`
+                : ""}
             </span>
           </div>
           <div className="flex justify-between gap-4">
@@ -98,16 +107,22 @@ export default function OrderCompletePage() {
           </div>
         </div>
 
-        {order.paymentMethod === "bank" && (
+        {isBank && (
           <div className="mt-5 rounded-xl border border-deep-red/20 bg-deep-red/5 p-5 text-left">
             <p className="text-sm font-bold text-deep-red">입금 계좌 안내</p>
             <p className="mt-2 text-sm leading-relaxed text-foreground">
-              농협 123-4567-8910-12
+              {BANK_ACCOUNT.bank} {BANK_ACCOUNT.account}
               <br />
-              예금주: 아침이슬과수원(김청송)
+              예금주: {BANK_ACCOUNT.holder}
             </p>
+            {order.depositorName && (
+              <p className="mt-2 text-sm text-foreground">
+                입금자명:{" "}
+                <span className="font-semibold">{order.depositorName}</span>
+              </p>
+            )}
             <p className="mt-2 text-xs text-muted">
-              입금자명은 주문자 성함과 동일하게 해 주세요. 입금 확인 후 발송됩니다.
+              입금자명은 주문 시 입력하신 성함과 동일해야 빠른 확인이 가능합니다.
             </p>
           </div>
         )}
@@ -119,7 +134,8 @@ export default function OrderCompletePage() {
             <p className="mt-1 text-sm text-muted">
               당일·익일 발송 후 평균 2~3일 소요
               <br />
-              예상 도착: <span className="font-medium text-foreground">{arrivalLabel}</span>{" "}
+              예상 도착:{" "}
+              <span className="font-medium text-foreground">{arrivalLabel}</span>{" "}
               전후
             </p>
           </div>

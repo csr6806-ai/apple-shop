@@ -24,8 +24,12 @@ const ORDER_STATUSES: OrderStatus[] = [
 
 const paymentLabels: Record<string, string> = {
   bank: "무통장입금",
-  card: "신용카드",
+  card: "신용/체크카드",
   kakaopay: "카카오페이",
+  naverpay: "네이버페이",
+  tosspay: "토스페이",
+  samsungpay: "삼성페이",
+  phone: "휴대폰 결제",
 };
 
 function isToday(iso: string) {

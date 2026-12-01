@@ -36,7 +36,14 @@ export interface FaqItem {
   answer: string;
 }
 
-export type PaymentMethod = "bank" | "card" | "kakaopay";
+export type PaymentMethod =
+  | "bank"
+  | "card"
+  | "kakaopay"
+  | "naverpay"
+  | "tosspay"
+  | "samsungpay"
+  | "phone";
 
 export type { OrderStatus, OrderItemJson, OrderRow, ReviewRow } from "./database";
 
@@ -57,4 +64,6 @@ export interface OrderCompleteInfo {
   paymentMethod: PaymentMethod;
   totalAmount: number;
   itemCount: number;
+  depositorName?: string;
+  cardInstallment?: string;
 }

@@ -3,12 +3,40 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import {
+  FormEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type RefObject,
+} from "react";
+import {
+  Check,
+  CreditCard,
+  MapPin,
+  Search,
+  Smartphone,
+  Wallet,
+} from "lucide-react";
 import {
   FREE_SHIPPING_THRESHOLD,
   formatPrice,
   SHIPPING_FEE,
 } from "@/data/products";
+import {
+  BANK_ACCOUNT,
+  CARD_INSTALLMENTS,
+  paymentOptions,
+} from "@/data/payments";
+import { useDaumPostcode } from "@/hooks/useDaumPostcode";
+import {
+  formatPhoneInput,
+  scrollToFirstError,
+  validateCheckout,
+  type CheckoutErrors,
+} from "@/lib/checkout-validation";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useCartStore } from "@/store/cartStore";
 import type { CheckoutFormData, OrderCompleteInfo, PaymentMethod } from "@/types";
@@ -21,24 +49,6 @@ const deliveryOptions = [
   "직접 입력",
 ];
 
-const paymentOptions: { id: PaymentMethod; label: string; desc: string }[] = [
-  {
-    id: "bank",
-    label: "무통장입금",
-    desc: "입금 확인 후 발송됩니다",
-  },
-  {
-    id: "card",
-    label: "신용카드",
-    desc: "국내 주요 카드사 결제",
-  },
-  {
-    id: "kakaopay",
-    label: "카카오페이",
-    desc: "간편하고 빠른 결제",
-  },
-];
-
 const initialForm: CheckoutFormData = {
   ordererName: "",
   ordererPhone: "",
@@ -48,23 +58,55 @@ const initialForm: CheckoutFormData = {
   address: "",
   addressDetail: "",
   deliveryRequest: deliveryOptions[0],
-  paymentMethod: "bank",
+  paymentMethod: "kakaopay",
 };
+
+function paymentIcon(method: PaymentMethod) {
+  if (method === "card") return CreditCard;
+  if (method === "phone") return Smartphone;
+  if (method === "bank") return Wallet;
+  return Wallet;
+}
 
 export default function CheckoutPage() {
   const router = useRouter();
   const items = useCartStore((s) => s.items);
   const clearCart = useCartStore((s) => s.clearCart);
+  const detailRef = useRef<HTMLInputElement>(null);
+  const { openPostcode, loading: postcodeLoading } = useDaumPostcode();
+
   const [hydrated, setHydrated] = useState(false);
   const [form, setForm] = useState<CheckoutFormData>(initialForm);
-  const [errors, setErrors] = useState<Partial<Record<keyof CheckoutFormData, string>>>({});
+  const [errors, setErrors] = useState<CheckoutErrors>({});
   const [customRequest, setCustomRequest] = useState("");
+  const [sameAsOrderer, setSameAsOrderer] = useState(false);
+  const [addressFromSearch, setAddressFromSearch] = useState(false);
+  const [depositorName, setDepositorName] = useState("");
+  const [cardInstallment, setCardInstallment] = useState("0");
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreePurchase, setAgreePurchase] = useState(false);
+  const [agreeAll, setAgreeAll] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [touched, setTouched] = useState<Partial<Record<string, boolean>>>({});
 
   useEffect(() => {
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    if (!sameAsOrderer) return;
+    setForm((prev) => ({
+      ...prev,
+      recipientName: prev.ordererName,
+      recipientPhone: prev.ordererPhone,
+    }));
+    setErrors((prev) => ({
+      ...prev,
+      recipientName: undefined,
+      recipientPhone: undefined,
+    }));
+  }, [sameAsOrderer, form.ordererName, form.ordererPhone]);
 
   const subtotal = useMemo(
     () => items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
@@ -82,29 +124,78 @@ export default function CheckoutPage() {
     setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
-  const validate = () => {
-    const next: Partial<Record<keyof CheckoutFormData, string>> = {};
-    if (!form.ordererName.trim()) next.ordererName = "주문자 이름을 입력해 주세요.";
-    if (!form.ordererPhone.trim()) next.ordererPhone = "주문자 연락처를 입력해 주세요.";
-    if (!form.recipientName.trim()) next.recipientName = "받는 분 이름을 입력해 주세요.";
-    if (!form.recipientPhone.trim())
-      next.recipientPhone = "받는 분 연락처를 입력해 주세요.";
-    if (!form.zipCode.trim()) next.zipCode = "우편번호를 입력해 주세요.";
-    if (!form.address.trim()) next.address = "주소를 입력해 주세요.";
-    if (
-      form.deliveryRequest === "직접 입력" &&
-      !customRequest.trim()
-    ) {
-      next.deliveryRequest = "배송 요청사항을 입력해 주세요.";
+  const markTouched = (key: string) => {
+    setTouched((prev) => ({ ...prev, [key]: true }));
+  };
+
+  const runValidation = () =>
+    validateCheckout({
+      form,
+      customRequest,
+      depositorName,
+      cardInstallment,
+      agreePrivacy,
+      agreePurchase,
+      addressFromSearch,
+      totalAmount: total,
+    });
+
+  const handleSearchAddress = () => {
+    openPostcode(({ zipCode, address }) => {
+      setForm((prev) => ({
+        ...prev,
+        zipCode,
+        address,
+      }));
+      setAddressFromSearch(true);
+      setErrors((prev) => ({
+        ...prev,
+        zipCode: undefined,
+        address: undefined,
+      }));
+      setTimeout(() => detailRef.current?.focus(), 100);
+    });
+  };
+
+  const handleAgreeAll = (checked: boolean) => {
+    setAgreeAll(checked);
+    setAgreePrivacy(checked);
+    setAgreePurchase(checked);
+    if (checked) {
+      setErrors((prev) => ({
+        ...prev,
+        agreePrivacy: undefined,
+        agreePurchase: undefined,
+      }));
     }
-    setErrors(next);
-    return Object.keys(next).length === 0;
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (items.length === 0 || submitting) return;
-    if (!validate()) return;
+
+    const nextErrors = runValidation();
+    setErrors(nextErrors);
+    setTouched({
+      ordererName: true,
+      ordererPhone: true,
+      recipientName: true,
+      recipientPhone: true,
+      zipCode: true,
+      address: true,
+      addressDetail: true,
+      customRequest: true,
+      paymentMethod: true,
+      depositorName: true,
+      cardInstallment: true,
+      agreePrivacy: true,
+      agreePurchase: true,
+    });
+
+    if (Object.keys(nextErrors).length > 0) {
+      setTimeout(() => scrollToFirstError(nextErrors), 50);
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError("");
@@ -125,6 +216,13 @@ export default function CheckoutPage() {
       image: item.product.image,
     }));
 
+    const paymentExtra =
+      form.paymentMethod === "bank"
+        ? `입금자:${depositorName.trim()}`
+        : form.paymentMethod === "card"
+          ? `할부:${cardInstallment === "0" ? "일시불" : `${cardInstallment}개월`}`
+          : null;
+
     if (isSupabaseConfigured()) {
       const { error } = await getSupabase().from("orders").insert([
         {
@@ -136,11 +234,11 @@ export default function CheckoutPage() {
           zip_code: form.zipCode.trim(),
           address: form.address.trim(),
           address_detail: form.addressDetail.trim() || null,
-          delivery_memo: deliveryMemo,
+          delivery_memo: [deliveryMemo, paymentExtra].filter(Boolean).join(" / "),
           items: orderItems,
           total_amount: total,
           payment_method: form.paymentMethod,
-          status: "입금대기",
+          status: form.paymentMethod === "bank" ? "입금대기" : "결제완료",
           tracking_number: null,
         },
       ]);
@@ -153,10 +251,6 @@ export default function CheckoutPage() {
         setSubmitting(false);
         return;
       }
-    } else {
-      console.warn(
-        "Supabase 미설정: .env.local 값을 채우면 주문이 DB에 저장됩니다. 로컬 시뮬레이션으로 진행합니다.",
-      );
     }
 
     const orderInfo: OrderCompleteInfo = {
@@ -164,6 +258,10 @@ export default function CheckoutPage() {
       paymentMethod: form.paymentMethod,
       totalAmount: total,
       itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+      depositorName:
+        form.paymentMethod === "bank" ? depositorName.trim() : undefined,
+      cardInstallment:
+        form.paymentMethod === "card" ? cardInstallment : undefined,
     };
 
     sessionStorage.setItem("apple-shop-last-order", JSON.stringify(orderInfo));
@@ -183,9 +281,7 @@ export default function CheckoutPage() {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center px-4 py-24 text-center sm:px-6">
         <h1 className="text-2xl font-bold text-foreground">장바구니가 비어 있습니다</h1>
-        <p className="mt-3 text-sm text-muted">
-          주문할 상품을 먼저 담아주세요.
-        </p>
+        <p className="mt-3 text-sm text-muted">주문할 상품을 먼저 담아주세요.</p>
         <Link
           href="/#products"
           className="mt-8 inline-flex h-11 items-center justify-center rounded-lg bg-deep-red px-6 text-sm font-semibold text-white hover:bg-deep-red-dark"
@@ -195,6 +291,9 @@ export default function CheckoutPage() {
       </div>
     );
   }
+
+  const simplePay = paymentOptions.filter((o) => o.group === "간편결제");
+  const normalPay = paymentOptions.filter((o) => o.group === "일반결제");
 
   return (
     <div className="bg-cream pb-16 pt-8 sm:pt-10">
@@ -212,69 +311,148 @@ export default function CheckoutPage() {
           noValidate
         >
           <div className="space-y-6">
+            {/* 주문자 */}
             <section className="border border-border bg-white p-5 sm:p-6">
               <h2 className="text-lg font-bold text-foreground">주문자 정보</h2>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field
+                  fieldKey="ordererName"
                   label="이름"
                   value={form.ordererName}
-                  error={errors.ordererName}
+                  error={touched.ordererName ? errors.ordererName : undefined}
                   onChange={(v) => updateField("ordererName", v)}
+                  onBlur={() => markTouched("ordererName")}
                   placeholder="홍길동"
+                  autoComplete="name"
                 />
                 <Field
+                  fieldKey="ordererPhone"
                   label="연락처"
                   value={form.ordererPhone}
-                  error={errors.ordererPhone}
-                  onChange={(v) => updateField("ordererPhone", v)}
+                  error={touched.ordererPhone ? errors.ordererPhone : undefined}
+                  onChange={(v) => updateField("ordererPhone", formatPhoneInput(v))}
+                  onBlur={() => markTouched("ordererPhone")}
                   placeholder="010-1234-5678"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  hint="숫자만 입력하면 자동으로 하이픈이 들어갑니다"
                 />
               </div>
             </section>
 
+            {/* 배송지 */}
             <section className="border border-border bg-white p-5 sm:p-6">
-              <h2 className="text-lg font-bold text-foreground">배송지 정보</h2>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h2 className="text-lg font-bold text-foreground">배송지 정보</h2>
+                <label className="inline-flex items-center gap-2 text-sm text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={sameAsOrderer}
+                    onChange={(e) => setSameAsOrderer(e.target.checked)}
+                    className="accent-forest-green"
+                  />
+                  주문자 정보와 동일
+                </label>
+              </div>
+
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field
+                  fieldKey="recipientName"
                   label="받는 분"
                   value={form.recipientName}
-                  error={errors.recipientName}
-                  onChange={(v) => updateField("recipientName", v)}
+                  error={touched.recipientName ? errors.recipientName : undefined}
+                  onChange={(v) => {
+                    setSameAsOrderer(false);
+                    updateField("recipientName", v);
+                  }}
+                  onBlur={() => markTouched("recipientName")}
                   placeholder="홍길동"
                 />
                 <Field
+                  fieldKey="recipientPhone"
                   label="연락처"
                   value={form.recipientPhone}
-                  error={errors.recipientPhone}
-                  onChange={(v) => updateField("recipientPhone", v)}
+                  error={
+                    touched.recipientPhone ? errors.recipientPhone : undefined
+                  }
+                  onChange={(v) => {
+                    setSameAsOrderer(false);
+                    updateField("recipientPhone", formatPhoneInput(v));
+                  }}
+                  onBlur={() => markTouched("recipientPhone")}
                   placeholder="010-1234-5678"
+                  inputMode="numeric"
                 />
-                <Field
-                  label="우편번호"
-                  value={form.zipCode}
-                  error={errors.zipCode}
-                  onChange={(v) => updateField("zipCode", v)}
-                  placeholder="12345"
-                />
-                <div className="sm:col-span-2">
-                  <Field
-                    label="주소"
-                    value={form.address}
-                    error={errors.address}
-                    onChange={(v) => updateField("address", v)}
-                    placeholder="도로명 주소"
-                  />
+
+                <div className="sm:col-span-2" data-field="zipCode">
+                  <p className="text-sm font-medium text-foreground">
+                    주소 <span className="text-deep-red">*</span>
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      type="text"
+                      value={form.zipCode}
+                      readOnly
+                      placeholder="우편번호"
+                      className={`w-28 rounded-lg border bg-cream px-3 py-2.5 text-sm outline-none ${
+                        touched.zipCode && errors.zipCode
+                          ? "border-deep-red"
+                          : "border-border"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSearchAddress}
+                      disabled={postcodeLoading}
+                      className="inline-flex h-[42px] items-center gap-1.5 rounded-lg bg-forest-green px-4 text-sm font-semibold text-white transition-colors hover:bg-forest-green-light disabled:opacity-60"
+                    >
+                      <Search className="h-4 w-4" />
+                      주소 검색
+                    </button>
+                  </div>
+                  {(touched.zipCode || touched.address) &&
+                    (errors.zipCode || errors.address) && (
+                      <p className="mt-1.5 text-xs text-deep-red">
+                        {errors.zipCode || errors.address}
+                      </p>
+                    )}
                 </div>
+
+                <div className="sm:col-span-2" data-field="address">
+                  <div className="relative">
+                    <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                    <input
+                      type="text"
+                      value={form.address}
+                      readOnly
+                      placeholder="주소 검색을 눌러 도로명 주소를 선택하세요"
+                      onClick={handleSearchAddress}
+                      className={`w-full cursor-pointer rounded-lg border bg-cream py-2.5 pl-9 pr-3 text-sm outline-none ${
+                        touched.address && errors.address
+                          ? "border-deep-red"
+                          : "border-border"
+                      }`}
+                    />
+                  </div>
+                </div>
+
                 <div className="sm:col-span-2">
                   <Field
+                    fieldKey="addressDetail"
                     label="상세 주소"
                     value={form.addressDetail}
+                    error={
+                      touched.addressDetail ? errors.addressDetail : undefined
+                    }
                     onChange={(v) => updateField("addressDetail", v)}
-                    placeholder="동/호수 (선택)"
-                    required={false}
+                    onBlur={() => markTouched("addressDetail")}
+                    placeholder="동/호수, 건물명 등"
+                    inputRef={detailRef}
+                    hint="예: 101동 1203호"
                   />
                 </div>
-                <div className="sm:col-span-2">
+
+                <div className="sm:col-span-2" data-field="customRequest">
                   <label className="block text-sm font-medium text-foreground">
                     배송 요청사항
                     <select
@@ -292,59 +470,297 @@ export default function CheckoutPage() {
                     </select>
                   </label>
                   {form.deliveryRequest === "직접 입력" && (
-                    <input
-                      type="text"
-                      value={customRequest}
-                      onChange={(e) => {
-                        setCustomRequest(e.target.value);
-                        setErrors((prev) => ({
-                          ...prev,
-                          deliveryRequest: undefined,
-                        }));
-                      }}
-                      placeholder="요청사항을 입력해 주세요"
-                      className="mt-2 w-full rounded-lg border border-border bg-cream px-3 py-2.5 text-sm outline-none focus:border-forest-green"
-                    />
+                    <>
+                      <textarea
+                        value={customRequest}
+                        onChange={(e) => {
+                          setCustomRequest(e.target.value.slice(0, 100));
+                          setErrors((prev) => ({
+                            ...prev,
+                            customRequest: undefined,
+                          }));
+                        }}
+                        onBlur={() => markTouched("customRequest")}
+                        rows={3}
+                        placeholder="요청사항을 입력해 주세요 (최대 100자)"
+                        className={`mt-2 w-full resize-none rounded-lg border bg-cream px-3 py-2.5 text-sm outline-none focus:border-forest-green ${
+                          touched.customRequest && errors.customRequest
+                            ? "border-deep-red"
+                            : "border-border"
+                        }`}
+                      />
+                      <p className="mt-1 text-right text-xs text-muted">
+                        {customRequest.length}/100
+                      </p>
+                    </>
                   )}
-                  {errors.deliveryRequest && (
+                  {touched.customRequest && errors.customRequest && (
                     <p className="mt-1.5 text-xs text-deep-red">
-                      {errors.deliveryRequest}
+                      {errors.customRequest}
                     </p>
                   )}
                 </div>
               </div>
             </section>
 
-            <section className="border border-border bg-white p-5 sm:p-6">
+            {/* 결제 수단 */}
+            <section
+              className="border border-border bg-white p-5 sm:p-6"
+              data-field="paymentMethod"
+            >
               <h2 className="text-lg font-bold text-foreground">결제 수단</h2>
-              <div className="mt-4 grid gap-3">
-                {paymentOptions.map((option) => (
-                  <label
-                    key={option.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors ${
-                      form.paymentMethod === option.id
-                        ? "border-deep-red bg-deep-red/5"
-                        : "border-border hover:border-muted"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="payment"
-                      checked={form.paymentMethod === option.id}
-                      onChange={() => updateField("paymentMethod", option.id)}
-                      className="mt-1 accent-deep-red"
-                    />
-                    <span>
-                      <span className="block text-sm font-semibold text-foreground">
-                        {option.label}
+              {touched.paymentMethod && errors.paymentMethod && (
+                <p className="mt-2 text-xs text-deep-red">{errors.paymentMethod}</p>
+              )}
+
+              <p className="mt-5 text-xs font-semibold tracking-wide text-muted">
+                간편결제
+              </p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {simplePay.map((option) => {
+                  const selected = form.paymentMethod === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => updateField("paymentMethod", option.id)}
+                      className={`relative rounded-xl border px-4 py-3 text-left transition-colors ${
+                        selected
+                          ? "border-deep-red bg-deep-red/5"
+                          : "border-border hover:border-muted"
+                      }`}
+                    >
+                      {option.badge && (
+                        <span className="absolute right-3 top-3 rounded bg-deep-red px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {option.badge}
+                        </span>
+                      )}
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                            selected
+                              ? "border-deep-red bg-deep-red text-white"
+                              : "border-border"
+                          }`}
+                        >
+                          {selected && <Check className="h-3 w-3" />}
+                        </span>
+                        <span className="text-sm font-semibold text-foreground">
+                          {option.label}
+                        </span>
                       </span>
-                      <span className="mt-0.5 block text-xs text-muted">
+                      <span className="mt-1.5 block pl-7 text-xs text-muted">
                         {option.desc}
                       </span>
-                    </span>
-                  </label>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
+
+              <p className="mt-6 text-xs font-semibold tracking-wide text-muted">
+                일반결제
+              </p>
+              <div className="mt-2 grid gap-2">
+                {normalPay.map((option) => {
+                  const selected = form.paymentMethod === option.id;
+                  const Icon = paymentIcon(option.id);
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => updateField("paymentMethod", option.id)}
+                      className={`rounded-xl border px-4 py-3 text-left transition-colors ${
+                        selected
+                          ? "border-deep-red bg-deep-red/5"
+                          : "border-border hover:border-muted"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                            selected
+                              ? "border-deep-red bg-deep-red text-white"
+                              : "border-border"
+                          }`}
+                        >
+                          {selected && <Check className="h-3 w-3" />}
+                        </span>
+                        <Icon className="h-4 w-4 text-foreground" />
+                        <span className="text-sm font-semibold text-foreground">
+                          {option.label}
+                        </span>
+                      </span>
+                      <span className="mt-1.5 block pl-7 text-xs text-muted">
+                        {option.desc}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {form.paymentMethod === "bank" && (
+                <div
+                  className="mt-4 rounded-xl border border-deep-red/20 bg-deep-red/5 p-4"
+                  data-field="depositorName"
+                >
+                  <p className="text-sm font-semibold text-deep-red">입금 계좌 안내</p>
+                  <p className="mt-2 text-sm text-foreground">
+                    {BANK_ACCOUNT.bank} {BANK_ACCOUNT.account}
+                    <br />
+                    예금주: {BANK_ACCOUNT.holder}
+                  </p>
+                  <label className="mt-4 block text-sm font-medium text-foreground">
+                    입금자명 <span className="text-deep-red">*</span>
+                    <input
+                      type="text"
+                      value={depositorName}
+                      onChange={(e) => {
+                        setDepositorName(e.target.value);
+                        setErrors((prev) => ({
+                          ...prev,
+                          depositorName: undefined,
+                        }));
+                      }}
+                      onBlur={() => markTouched("depositorName")}
+                      placeholder="주문자와 동일하게 입력 권장"
+                      className={`mt-2 w-full rounded-lg border bg-white px-3 py-2.5 text-sm outline-none focus:border-forest-green ${
+                        touched.depositorName && errors.depositorName
+                          ? "border-deep-red"
+                          : "border-border"
+                      }`}
+                    />
+                  </label>
+                  {touched.depositorName && errors.depositorName && (
+                    <p className="mt-1.5 text-xs text-deep-red">
+                      {errors.depositorName}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {form.paymentMethod === "card" && (
+                <div className="mt-4 rounded-xl border border-border bg-warm-beige/50 p-4" data-field="cardInstallment">
+                  <label className="block text-sm font-medium text-foreground">
+                    할부 선택 <span className="text-deep-red">*</span>
+                    <select
+                      value={cardInstallment}
+                      onChange={(e) => {
+                        setCardInstallment(e.target.value);
+                        setErrors((prev) => ({
+                          ...prev,
+                          cardInstallment: undefined,
+                        }));
+                      }}
+                      onBlur={() => markTouched("cardInstallment")}
+                      className={`mt-2 w-full rounded-lg border bg-white px-3 py-2.5 text-sm outline-none focus:border-forest-green ${
+                        touched.cardInstallment && errors.cardInstallment
+                          ? "border-deep-red"
+                          : "border-border"
+                      }`}
+                    >
+                      {CARD_INSTALLMENTS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                          {opt.value !== "0" && total < 50000
+                            ? " (5만원 이상 가능)"
+                            : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {total < 50000 && cardInstallment !== "0" && (
+                    <p className="mt-2 text-xs text-deep-red">
+                      5만원 미만은 일시불만 가능합니다. 일시불로 변경해 주세요.
+                    </p>
+                  )}
+                  {touched.cardInstallment && errors.cardInstallment && (
+                    <p className="mt-1.5 text-xs text-deep-red">
+                      {errors.cardInstallment}
+                    </p>
+                  )}
+                  <p className="mt-2 text-xs text-muted">
+                    * 실제 카드 정보는 PG 연동 시 입력됩니다. 현재는 결제 시뮬레이션입니다.
+                  </p>
+                </div>
+              )}
+
+              {(form.paymentMethod === "kakaopay" ||
+                form.paymentMethod === "naverpay" ||
+                form.paymentMethod === "tosspay" ||
+                form.paymentMethod === "samsungpay" ||
+                form.paymentMethod === "phone") && (
+                <p className="mt-4 rounded-lg bg-warm-beige/70 px-3 py-2 text-xs text-muted">
+                  결제하기를 누르면 {paymentOptions.find((p) => p.id === form.paymentMethod)?.label}{" "}
+                  결제 요청이 시뮬레이션으로 완료 처리됩니다.
+                </p>
+              )}
+            </section>
+
+            {/* 약관 */}
+            <section className="border border-border bg-white p-5 sm:p-6">
+              <h2 className="text-lg font-bold text-foreground">약관 동의</h2>
+              <label className="mt-4 flex items-start gap-2 border-b border-border pb-3 text-sm font-semibold text-foreground">
+                <input
+                  type="checkbox"
+                  checked={agreeAll}
+                  onChange={(e) => handleAgreeAll(e.target.checked)}
+                  className="mt-0.5 accent-forest-green"
+                />
+                전체 동의
+              </label>
+
+              <label
+                className="mt-3 flex items-start gap-2 text-sm text-foreground"
+                data-field="agreePrivacy"
+              >
+                <input
+                  type="checkbox"
+                  checked={agreePrivacy}
+                  onChange={(e) => {
+                    setAgreePrivacy(e.target.checked);
+                    setAgreeAll(e.target.checked && agreePurchase);
+                    setErrors((prev) => ({ ...prev, agreePrivacy: undefined }));
+                  }}
+                  className="mt-0.5 accent-forest-green"
+                />
+                <span>
+                  <span className="text-deep-red">[필수]</span> 개인정보 수집 및
+                  이용 동의
+                </span>
+              </label>
+              {touched.agreePrivacy && errors.agreePrivacy && (
+                <p className="mt-1 pl-6 text-xs text-deep-red">
+                  {errors.agreePrivacy}
+                </p>
+              )}
+
+              <label
+                className="mt-3 flex items-start gap-2 text-sm text-foreground"
+                data-field="agreePurchase"
+              >
+                <input
+                  type="checkbox"
+                  checked={agreePurchase}
+                  onChange={(e) => {
+                    setAgreePurchase(e.target.checked);
+                    setAgreeAll(e.target.checked && agreePrivacy);
+                    setErrors((prev) => ({
+                      ...prev,
+                      agreePurchase: undefined,
+                    }));
+                  }}
+                  className="mt-0.5 accent-forest-green"
+                />
+                <span>
+                  <span className="text-deep-red">[필수]</span> 주문 상품, 가격,
+                  배송 정보 확인 및 결제 진행 동의
+                </span>
+              </label>
+              {touched.agreePurchase && errors.agreePurchase && (
+                <p className="mt-1 pl-6 text-xs text-deep-red">
+                  {errors.agreePurchase}
+                </p>
+              )}
             </section>
           </div>
 
@@ -399,7 +815,9 @@ export default function CheckoutPage() {
               disabled={submitting}
               className="mt-6 flex h-12 w-full items-center justify-center rounded-lg bg-deep-red text-sm font-semibold text-white transition-colors hover:bg-deep-red-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? "주문 처리 중..." : "결제하기"}
+              {submitting
+                ? "주문 처리 중..."
+                : `${formatPrice(total)} 결제하기`}
             </button>
             <p className="mt-3 text-center text-xs text-muted">
               * 실제 PG 결제 전 시뮬레이션 단계입니다.
@@ -412,33 +830,50 @@ export default function CheckoutPage() {
 }
 
 function Field({
+  fieldKey,
   label,
   value,
   onChange,
+  onBlur,
   error,
   placeholder,
   required = true,
+  hint,
+  inputMode,
+  autoComplete,
+  inputRef,
 }: {
+  fieldKey: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
+  onBlur?: () => void;
   error?: string;
   placeholder?: string;
   required?: boolean;
+  hint?: string;
+  inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
+  autoComplete?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   return (
-    <label className="block text-sm font-medium text-foreground">
+    <label className="block text-sm font-medium text-foreground" data-field={fieldKey}>
       {label}
       {required && <span className="ml-0.5 text-deep-red">*</span>}
       <input
+        ref={inputRef}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
         placeholder={placeholder}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
         className={`mt-2 w-full rounded-lg border bg-cream px-3 py-2.5 text-sm outline-none focus:border-forest-green ${
           error ? "border-deep-red" : "border-border"
         }`}
       />
+      {hint && !error && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
       {error && <p className="mt-1.5 text-xs text-deep-red">{error}</p>}
     </label>
   );

@@ -1,6 +1,13 @@
 export type OrderStatus = "입금대기" | "결제완료" | "배송중" | "배송완료";
 
-export type PaymentMethodDb = "bank" | "card" | "kakaopay";
+export type PaymentMethodDb =
+  | "bank"
+  | "card"
+  | "kakaopay"
+  | "naverpay"
+  | "tosspay"
+  | "samsungpay"
+  | "phone";
 
 export interface OrderItemJson {
   productId: string;
