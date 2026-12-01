@@ -3,12 +3,6 @@
 import { Star } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { products } from "@/data/products";
-import { initialReviews } from "@/data/reviews";
-import {
-  appendStoredReview,
-  loadStoredReviews,
-  mergeReviews,
-} from "@/lib/reviews-storage";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { Review } from "@/types";
 
@@ -77,7 +71,7 @@ function mapRemoteReview(row: {
 }
 
 export default function Reviews() {
-  const [reviews, setReviews] = useState<Review[]>(initialReviews);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [rating, setRating] = useState(5);
@@ -93,11 +87,12 @@ export default function Reviews() {
     let cancelled = false;
 
     async function loadReviews() {
-      const stored = loadStoredReviews();
-
       if (!isSupabaseConfigured()) {
         if (!cancelled) {
-          setReviews(mergeReviews(stored));
+          setReviews([]);
+          setError(
+            "후기를 불러오려면 Supabase 환경변수를 설정해 주세요.",
+          );
           setLoading(false);
         }
         return;
@@ -113,26 +108,29 @@ export default function Reviews() {
 
       if (fetchError) {
         console.error(fetchError);
-        // DB 실패해도 로컬 저장 후기는 보여줌
-        setReviews(mergeReviews(stored));
+        setReviews([]);
+        setError(
+          "후기를 불러오지 못했습니다. DB 권한(grants.sql)을 확인해 주세요.",
+        );
         setLoading(false);
         return;
       }
 
-      const remote = (data ?? []).map((row) =>
-        mapRemoteReview(
-          row as {
-            id: string;
-            author_name: string;
-            rating: number;
-            content: string;
-            product_name: string;
-            created_at: string;
-          },
+      setReviews(
+        (data ?? []).map((row) =>
+          mapRemoteReview(
+            row as {
+              id: string;
+              author_name: string;
+              rating: number;
+              content: string;
+              product_name: string;
+              created_at: string;
+            },
+          ),
         ),
       );
-
-      setReviews(mergeReviews(stored, remote));
+      setError("");
       setLoading(false);
     }
 
@@ -149,6 +147,12 @@ export default function Reviews() {
     setSubmitting(true);
     setError("");
 
+    if (!isSupabaseConfigured()) {
+      setError("후기 저장을 위해 Supabase 연결이 필요합니다.");
+      setSubmitting(false);
+      return;
+    }
+
     const payload = {
       author_name: author.trim(),
       rating,
@@ -156,57 +160,33 @@ export default function Reviews() {
       product_name: productName,
     };
 
-    let newReview: Review | null = null;
+    const { data, error: insertError } = await getSupabase()
+      .from("reviews")
+      .insert([payload])
+      .select("*")
+      .single();
 
-    if (isSupabaseConfigured()) {
-      const { data, error: insertError } = await getSupabase()
-        .from("reviews")
-        .insert([payload])
-        .select("*")
-        .single();
-
-      if (insertError || !data) {
-        console.error(insertError);
-        // DB 저장 실패해도 로컬에 저장해 새로고침 후에도 보이게 함
-        newReview = {
-          id: `local-${Date.now()}`,
-          author: payload.author_name,
-          rating: payload.rating,
-          content: payload.content,
-          productName: payload.product_name,
-          date: formatReviewDate(new Date().toISOString()),
-        };
-        setError(
-          "서버 저장에 실패해 이 브라우저에만 임시 저장되었습니다. Supabase 설정을 확인해 주세요.",
-        );
-      } else {
-        newReview = mapRemoteReview(
-          data as {
-            id: string;
-            author_name: string;
-            rating: number;
-            content: string;
-            product_name: string;
-            created_at: string;
-          },
-        );
-      }
-    } else {
-      newReview = {
-        id: `local-${Date.now()}`,
-        author: payload.author_name,
-        rating: payload.rating,
-        content: payload.content,
-        productName: payload.product_name,
-        date: formatReviewDate(new Date().toISOString()),
-      };
+    if (insertError || !data) {
+      console.error(insertError);
+      setError(
+        insertError?.message ||
+          "후기 저장에 실패했습니다. Supabase 테이블·권한을 확인해 주세요.",
+      );
+      setSubmitting(false);
+      return;
     }
 
-    if (newReview) {
-      appendStoredReview(newReview);
-      setReviews((prev) => mergeReviews([newReview!], prev));
-    }
-
+    const newReview = mapRemoteReview(
+      data as {
+        id: string;
+        author_name: string;
+        rating: number;
+        content: string;
+        product_name: string;
+        created_at: string;
+      },
+    );
+    setReviews((prev) => [newReview, ...prev]);
     setContent("");
     setAuthor("");
     setRating(5);
@@ -304,6 +284,10 @@ export default function Reviews() {
         {loading ? (
           <p className="mt-10 text-center text-sm text-muted">
             후기를 불러오는 중...
+          </p>
+        ) : reviews.length === 0 ? (
+          <p className="mt-10 text-center text-sm text-muted">
+            아직 등록된 후기가 없습니다. 첫 후기를 남겨 주세요.
           </p>
         ) : (
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -39,7 +39,6 @@ import {
   type CheckoutErrors,
 } from "@/lib/checkout-validation";
 import { useAuth } from "@/contexts/AuthContext";
-import { saveLocalOrder } from "@/lib/auth-local";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useCartStore } from "@/store/cartStore";
 import type { CheckoutFormData, OrderCompleteInfo, PaymentMethod } from "@/types";
@@ -248,57 +247,42 @@ export default function CheckoutPage() {
           ? `할부:${cardInstallment === "0" ? "일시불" : `${cardInstallment}개월`}`
           : null;
 
-    const orderPayload = {
-      order_number: orderNumber,
-      user_id: profile?.id || null,
-      orderer_name: form.ordererName.trim(),
-      orderer_phone: form.ordererPhone.trim(),
-      recipient_name: form.recipientName.trim(),
-      recipient_phone: form.recipientPhone.trim(),
-      zip_code: form.zipCode.trim(),
-      address: form.address.trim(),
-      address_detail: form.addressDetail.trim() || null,
-      delivery_memo: [deliveryMemo, paymentExtra].filter(Boolean).join(" / "),
-      items: orderItems,
-      total_amount: total,
-      payment_method: form.paymentMethod,
-      status: form.paymentMethod === "bank" ? "입금대기" : "결제완료",
-      tracking_number: null,
-      created_at: new Date().toISOString(),
-      id: `local-${orderNumber}`,
-    };
+    if (!isSupabaseConfigured()) {
+      setSubmitError(
+        "주문은 DB에만 저장됩니다. .env.local에 Supabase URL/키를 설정해 주세요.",
+      );
+      setSubmitting(false);
+      return;
+    }
 
-    if (isSupabaseConfigured()) {
-      const { error } = await getSupabase().from("orders").insert([
-        {
-          order_number: orderPayload.order_number,
-          user_id: orderPayload.user_id,
-          orderer_name: orderPayload.orderer_name,
-          orderer_phone: orderPayload.orderer_phone,
-          recipient_name: orderPayload.recipient_name,
-          recipient_phone: orderPayload.recipient_phone,
-          zip_code: orderPayload.zip_code,
-          address: orderPayload.address,
-          address_detail: orderPayload.address_detail,
-          delivery_memo: orderPayload.delivery_memo,
-          items: orderPayload.items,
-          total_amount: orderPayload.total_amount,
-          payment_method: orderPayload.payment_method,
-          status: orderPayload.status,
-          tracking_number: null,
-        },
-      ]);
+    const { error } = await getSupabase().from("orders").insert([
+      {
+        order_number: orderNumber,
+        user_id: profile?.id || null,
+        orderer_name: form.ordererName.trim(),
+        orderer_phone: form.ordererPhone.trim(),
+        recipient_name: form.recipientName.trim(),
+        recipient_phone: form.recipientPhone.trim(),
+        zip_code: form.zipCode.trim(),
+        address: form.address.trim(),
+        address_detail: form.addressDetail.trim() || null,
+        delivery_memo: [deliveryMemo, paymentExtra].filter(Boolean).join(" / "),
+        items: orderItems,
+        total_amount: total,
+        payment_method: form.paymentMethod,
+        status: form.paymentMethod === "bank" ? "입금대기" : "결제완료",
+        tracking_number: null,
+      },
+    ]);
 
-      if (error) {
-        console.error(error);
-        setSubmitError(
-          "주문 저장에 실패했습니다. Supabase 키·테이블 생성 여부를 확인해 주세요.",
-        );
-        setSubmitting(false);
-        return;
-      }
-    } else if (profile?.id) {
-      saveLocalOrder(orderPayload);
+    if (error) {
+      console.error(error);
+      setSubmitError(
+        error.message ||
+          "주문 저장에 실패했습니다. Supabase 테이블·권한(grants.sql)을 확인해 주세요.",
+      );
+      setSubmitting(false);
+      return;
     }
 
     const orderInfo: OrderCompleteInfo = {

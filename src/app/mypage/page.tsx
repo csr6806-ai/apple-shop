@@ -6,7 +6,6 @@ import { FormEvent, useEffect, useState } from "react";
 import { formatPrice } from "@/data/products";
 import { paymentLabels } from "@/data/payments";
 import { useAuth } from "@/contexts/AuthContext";
-import { getLocalOrders } from "@/lib/auth-local";
 import { formatPhoneInput } from "@/lib/checkout-validation";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { OrderRow } from "@/types";
@@ -19,7 +18,6 @@ export default function MyPage() {
     loading,
     isLoggedIn,
     profile,
-    isLocalAuth,
     signOut,
     updateProfile,
     changePassword,
@@ -28,6 +26,7 @@ export default function MyPage() {
   const [tab, setTab] = useState<Tab>("orders");
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -62,25 +61,36 @@ export default function MyPage() {
 
     async function loadOrders() {
       setOrdersLoading(true);
-      if (isSupabaseConfigured() && !isLocalAuth) {
-        const { data, error: fetchError } = await getSupabase()
-          .from("orders")
-          .select("*")
-          .eq("user_id", profile!.id)
-          .order("created_at", { ascending: false });
-        if (!fetchError && data) {
-          setOrders(data as OrderRow[]);
-        } else {
-          setOrders([]);
-        }
+      setOrdersError("");
+
+      if (!isSupabaseConfigured()) {
+        setOrders([]);
+        setOrdersError("주문 조회를 위해 Supabase 연결이 필요합니다.");
+        setOrdersLoading(false);
+        return;
+      }
+
+      const { data, error: fetchError } = await getSupabase()
+        .from("orders")
+        .select("*")
+        .eq("user_id", profile!.id)
+        .order("created_at", { ascending: false });
+
+      if (fetchError) {
+        console.error(fetchError);
+        setOrders([]);
+        setOrdersError(
+          fetchError.message ||
+            "주문 내역을 불러오지 못했습니다. DB 권한을 확인해 주세요.",
+        );
       } else {
-        setOrders(getLocalOrders(profile!.id) as unknown as OrderRow[]);
+        setOrders((data ?? []) as OrderRow[]);
       }
       setOrdersLoading(false);
     }
 
     void loadOrders();
-  }, [profile, isLocalAuth]);
+  }, [profile]);
 
   if (loading || !isLoggedIn || !profile) {
     return (
@@ -131,6 +141,9 @@ export default function MyPage() {
     router.push("/");
   };
 
+  const isSocial =
+    profile.provider === "kakao" || profile.provider === "naver";
+
   return (
     <div className="bg-cream px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-3xl">
@@ -144,7 +157,6 @@ export default function MyPage() {
             </h1>
             <p className="mt-1 text-sm text-muted">
               {profile.loginId} · {profile.email || "이메일 없음"}
-              {isLocalAuth ? " · 로컬 계정" : ""}
             </p>
           </div>
           <button
@@ -196,10 +208,13 @@ export default function MyPage() {
         )}
 
         {tab === "orders" && (
-          <section className="mt-4 border border-border bg-white">
+          <div className="mt-4 border border-border bg-white">
             <div className="border-b border-border px-4 py-3">
-              <h2 className="font-bold text-foreground">내 주문 내역</h2>
+              <h2 className="font-bold text-foreground">주문 내역</h2>
             </div>
+            {ordersError && (
+              <p className="px-4 py-3 text-sm text-deep-red">{ordersError}</p>
+            )}
             {ordersLoading ? (
               <p className="px-4 py-10 text-center text-sm text-muted">
                 주문을 불러오는 중...
@@ -209,15 +224,15 @@ export default function MyPage() {
                 <p className="text-sm text-muted">아직 주문 내역이 없습니다.</p>
                 <Link
                   href="/#products"
-                  className="mt-4 inline-flex h-11 items-center rounded-lg bg-deep-red px-5 text-sm font-semibold text-white"
+                  className="mt-4 inline-flex h-10 items-center rounded-lg bg-deep-red px-4 text-sm font-semibold text-white"
                 >
-                  사과 구매하러 가기
+                  사과 보러가기
                 </Link>
               </div>
             ) : (
               <ul className="divide-y divide-border">
                 {orders.map((order) => (
-                  <li key={order.id || order.order_number} className="px-4 py-4">
+                  <li key={order.id} className="px-4 py-4">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-sm font-bold text-foreground">
@@ -225,8 +240,13 @@ export default function MyPage() {
                         </p>
                         <p className="mt-1 text-xs text-muted">
                           {new Date(order.created_at).toLocaleString("ko-KR")} ·{" "}
-                          {paymentLabels[order.payment_method] ||
+                          {paymentLabels[order.payment_method] ??
                             order.payment_method}
+                        </p>
+                        <p className="mt-2 text-xs text-muted">
+                          {order.items
+                            .map((item) => `${item.name} × ${item.quantity}`)
+                            .join(", ")}
                         </p>
                       </div>
                       <div className="text-right">
@@ -236,25 +256,18 @@ export default function MyPage() {
                         <p className="mt-1 text-xs font-semibold text-forest-green">
                           {order.status}
                         </p>
+                        {order.tracking_number && (
+                          <p className="mt-1 text-xs text-muted">
+                            송장 {order.tracking_number}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    <ul className="mt-3 space-y-1 rounded-lg bg-warm-beige/60 px-3 py-2 text-xs text-foreground">
-                      {(order.items || []).map((item) => (
-                        <li key={`${order.order_number}-${item.productId}`}>
-                          {item.name} × {item.quantity}
-                        </li>
-                      ))}
-                    </ul>
-                    {order.tracking_number && (
-                      <p className="mt-2 text-xs text-muted">
-                        송장번호: {order.tracking_number}
-                      </p>
-                    )}
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+          </div>
         )}
 
         {tab === "profile" && (
@@ -264,16 +277,9 @@ export default function MyPage() {
           >
             <h2 className="font-bold text-foreground">회원 정보 수정</h2>
             <label className="block text-sm font-medium">
-              아이디
-              <input
-                value={profile.loginId}
-                disabled
-                className="mt-2 w-full rounded-lg border border-border bg-warm-beige px-3 py-3 text-muted"
-              />
-            </label>
-            <label className="block text-sm font-medium">
               이름
               <input
+                type="text"
                 value={profileForm.name}
                 onChange={(e) =>
                   setProfileForm((p) => ({ ...p, name: e.target.value }))
@@ -296,6 +302,7 @@ export default function MyPage() {
             <label className="block text-sm font-medium">
               연락처
               <input
+                type="tel"
                 value={profileForm.phone}
                 onChange={(e) =>
                   setProfileForm((p) => ({
@@ -321,8 +328,7 @@ export default function MyPage() {
             className="mt-4 space-y-4 border border-border bg-white p-5"
           >
             <h2 className="font-bold text-foreground">비밀번호 변경</h2>
-            {(profile.provider === "kakao" || profile.provider === "naver") &&
-            !isLocalAuth ? (
+            {isSocial ? (
               <p className="text-sm text-muted">
                 소셜 로그인 계정은 해당 서비스에서 비밀번호를 관리합니다.
               </p>
