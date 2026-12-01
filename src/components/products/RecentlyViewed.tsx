@@ -50,7 +50,13 @@ export default function RecentlyViewed({
 
   return (
     <section className="mt-14 border-t border-border pt-10">
-      <h2 className="text-lg font-bold text-foreground">최근 본 상품</h2>
+      <p className="text-xs font-semibold tracking-wide text-forest-green">
+        이어서 보기
+      </p>
+      <h2 className="mt-1 text-lg font-bold text-foreground">최근 본 상품</h2>
+      <p className="mt-1 text-xs text-muted">
+        방금 살펴본 사과를 바로 다시 열어보세요.
+      </p>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {products.map((product) => (
           <li key={product.id}>

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
 import { journalEntries } from "@/data/content";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import PageShareButton from "@/components/ui/PageShareButton";
 
 export const metadata: Metadata = {
   title: "재배일지",
@@ -14,9 +15,15 @@ export default function JournalPage() {
   return (
     <div className="bg-cream">
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
-        <Breadcrumbs
-          items={[{ label: "홈", href: "/" }, { label: "재배일지" }]}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Breadcrumbs
+            items={[{ label: "홈", href: "/" }, { label: "재배일지" }]}
+          />
+          <PageShareButton
+            title={`${BRAND.name} 재배일지`}
+            text="밭에서 쓰는 일기를 확인해 보세요."
+          />
+        </div>
         <p className="mt-4 text-sm font-semibold tracking-wide text-deep-red">
           재배일지
         </p>

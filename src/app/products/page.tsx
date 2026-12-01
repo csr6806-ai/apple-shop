@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
 import ProductCatalog from "@/components/products/ProductCatalog";
+import RecentlyViewed from "@/components/products/RecentlyViewed";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 
 export const metadata: Metadata = {
@@ -18,6 +19,7 @@ export default function ProductsPage() {
         <div className="mt-4">
           <ProductCatalog heading="전체 상품 둘러보기" />
         </div>
+        <RecentlyViewed />
       </div>
     </div>
   );

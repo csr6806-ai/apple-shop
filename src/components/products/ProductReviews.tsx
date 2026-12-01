@@ -77,6 +77,14 @@ export default function ProductReviews({
   }, [profile]);
 
   useEffect(() => {
+    if (!showForm) return;
+    const t = window.setTimeout(() => {
+      document.getElementById("review-author")?.focus();
+    }, 50);
+    return () => window.clearTimeout(t);
+  }, [showForm]);
+
+  useEffect(() => {
     let cancelled = false;
     async function load() {
       if (!isSupabaseConfigured()) {
@@ -245,6 +253,7 @@ export default function ProductReviews({
             <label className="block text-sm font-semibold sm:w-48">
               닉네임
               <input
+                id="review-author"
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 required

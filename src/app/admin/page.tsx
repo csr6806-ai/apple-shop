@@ -712,6 +712,21 @@ export default function AdminPage() {
                   <option value="member">회원 주문</option>
                   <option value="guest">비회원 주문</option>
                 </select>
+                {(orderQuery ||
+                  statusFilter !== "all" ||
+                  memberFilter !== "all") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderQuery("");
+                      setStatusFilter("all");
+                      setMemberFilter("all");
+                    }}
+                    className="h-10 rounded-lg border border-border px-3 text-xs font-semibold text-muted hover:bg-warm-beige hover:text-foreground"
+                  >
+                    필터 초기화
+                  </button>
+                )}
               </div>
             </div>
 

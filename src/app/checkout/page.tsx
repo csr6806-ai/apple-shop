@@ -75,6 +75,8 @@ const deliveryOptions = [
   "경비실에 맡겨주세요",
   "배송 전 연락 부탁드립니다",
   "부재 시 연락 주세요",
+  "택배함에 넣어주세요",
+  "벨 누르지 말아주세요",
   "직접 입력",
 ];
 
@@ -1021,33 +1023,51 @@ function CheckoutPageInner() {
           {CHECKOUT_STEPS.map((step, index) => {
             const done = index < checkoutStepIndex;
             const current = index === checkoutStepIndex;
+            const scrollTarget =
+              step.id === "orderer"
+                ? "ordererName"
+                : step.id === "shipping"
+                  ? "zipCode"
+                  : step.id === "payment"
+                    ? "paymentMethod"
+                    : "agreePrivacy";
             return (
-              <li
-                key={step.id}
-                className={`rounded-lg border px-2 py-2 text-center sm:px-3 ${
-                  current
-                    ? "border-deep-red bg-deep-red/5"
-                    : done
-                      ? "border-forest-green/40 bg-forest-green/5"
-                      : "border-border bg-white"
-                }`}
-              >
-                <span
-                  className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
-                    current || done
-                      ? "bg-deep-red text-white"
-                      : "bg-cream text-muted"
+              <li key={step.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.querySelector(
+                      `[data-field="${scrollTarget}"]`,
+                    );
+                    if (el instanceof HTMLElement) {
+                      el.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }
+                  }}
+                  className={`w-full rounded-lg border px-2 py-2 text-center transition-colors sm:px-3 ${
+                    current
+                      ? "border-deep-red bg-deep-red/5"
+                      : done
+                        ? "border-forest-green/40 bg-forest-green/5"
+                        : "border-border bg-white hover:bg-warm-beige/50"
                   }`}
                 >
-                  {done ? <Check className="h-3.5 w-3.5" /> : index + 1}
-                </span>
-                <span
-                  className={`mt-1 block text-[11px] font-semibold sm:text-xs ${
-                    current ? "text-deep-red" : "text-muted"
-                  }`}
-                >
-                  {step.label}
-                </span>
+                  <span
+                    className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
+                      current || done
+                        ? "bg-deep-red text-white"
+                        : "bg-cream text-muted"
+                    }`}
+                  >
+                    {done ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                  </span>
+                  <span
+                    className={`mt-1 block text-[11px] font-semibold sm:text-xs ${
+                      current ? "text-deep-red" : "text-muted"
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                </button>
               </li>
             );
           })}

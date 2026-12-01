@@ -21,7 +21,19 @@ export default function ProductModal({ product, onClose }: ProductModalProps) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setQuantity((q) => Math.min(99, q + 1));
+        return;
+      }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setQuantity((q) => Math.max(1, q - 1));
+      }
     };
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
 import { cultivationSteps, farmGallery } from "@/data/content";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import PageShareButton from "@/components/ui/PageShareButton";
 
 export const metadata: Metadata = {
   title: "농장소개",
@@ -13,9 +14,13 @@ export const metadata: Metadata = {
 export default function FarmPage() {
   return (
     <div className="bg-cream">
-      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pt-6 sm:px-6">
         <Breadcrumbs
           items={[{ label: "홈", href: "/" }, { label: "농장소개" }]}
+        />
+        <PageShareButton
+          title={`${BRAND.name} 농장소개`}
+          text="청송 고랭지 부부 농장 이야기를 확인해 보세요."
         />
       </div>
       <section className="relative mt-4 h-[42vh] min-h-[280px] overflow-hidden sm:h-[52vh]">

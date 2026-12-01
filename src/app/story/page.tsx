@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
 import { seasonGuide } from "@/data/content";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import PageShareButton from "@/components/ui/PageShareButton";
 
 export const metadata: Metadata = {
   title: "산지이야기",
@@ -14,9 +15,15 @@ export default function StoryPage() {
   return (
     <div className="bg-cream">
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
-        <Breadcrumbs
-          items={[{ label: "홈", href: "/" }, { label: "산지이야기" }]}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Breadcrumbs
+            items={[{ label: "홈", href: "/" }, { label: "산지이야기" }]}
+          />
+          <PageShareButton
+            title={`${BRAND.name} 산지이야기`}
+            text="청송 산지와 사계절 이야기를 확인해 보세요."
+          />
+        </div>
         <p className="mt-4 text-sm font-semibold tracking-wide text-forest-green">
           산지이야기
         </p>

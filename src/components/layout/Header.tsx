@@ -310,7 +310,7 @@ export default function Header() {
                   </li>
                   <li>
                     <Link
-                      href="/signup"
+                      href={`/signup?redirect=${encodeURIComponent(pathname || "/")}`}
                       onClick={() => setMobileOpen(false)}
                       className="block rounded-lg px-3 py-3.5 text-base font-medium text-foreground hover:bg-warm-beige"
                     >
