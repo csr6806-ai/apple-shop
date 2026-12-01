@@ -1,9 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
+import { Heart } from "lucide-react";
 import type { Product } from "@/types";
 import { formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useWishlistStore } from "@/store/wishlistStore";
 
 interface ProductCardProps {
   product: Product;
@@ -12,14 +15,15 @@ interface ProductCardProps {
 
 export default function ProductCard({ product, onOpen }: ProductCardProps) {
   const addItem = useCartStore((s) => s.addItem);
+  const toggleWish = useWishlistStore((s) => s.toggle);
+  const wished = useWishlistStore((s) => s.has(product.id));
 
   return (
     <article className="group flex flex-col overflow-hidden border border-border bg-white transition-shadow hover:shadow-md">
-      <button
-        type="button"
-        onClick={() => onOpen(product)}
-        className="relative aspect-[4/3] w-full overflow-hidden text-left"
-      >
+      <div className="relative aspect-[4/3] w-full overflow-hidden">
+        <Link href={`/products/${product.id}`} className="absolute inset-0 z-[1]">
+          <span className="sr-only">{product.name} 상세 보기</span>
+        </Link>
         <Image
           src={product.image}
           alt={product.name}
@@ -29,21 +33,30 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
         />
         {product.badge && (
           <span
-            className={`absolute left-3 top-3 rounded px-2 py-1 text-[11px] font-bold text-white ${
+            className={`absolute left-3 top-3 z-[2] rounded px-2 py-1 text-[11px] font-bold text-white ${
               product.badge === "BEST" ? "bg-deep-red" : "bg-forest-green"
             }`}
           >
             {product.badge}
           </span>
         )}
-      </button>
-
-      <div className="flex flex-1 flex-col p-4">
         <button
           type="button"
-          onClick={() => onOpen(product)}
-          className="text-left"
+          onClick={(e) => {
+            e.preventDefault();
+            toggleWish(product.id);
+          }}
+          aria-label={wished ? "찜 해제" : "찜하기"}
+          className={`absolute right-3 top-3 z-[2] flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-sm ${
+            wished ? "text-deep-red" : "text-muted"
+          }`}
         >
+          <Heart className={`h-4 w-4 ${wished ? "fill-current" : ""}`} />
+        </button>
+      </div>
+
+      <div className="flex flex-1 flex-col p-4">
+        <button type="button" onClick={() => onOpen(product)} className="text-left">
           <h3 className="text-base font-bold leading-snug break-keep text-foreground transition-colors group-hover:text-deep-red">
             {product.name}
           </h3>
@@ -56,16 +69,24 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
           <p className="text-lg font-bold text-deep-red">
             {formatPrice(product.price)}
           </p>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              addItem(product, 1);
-            }}
-            className="mt-3 flex h-11 w-full items-center justify-center rounded-lg border border-deep-red bg-white text-sm font-semibold text-deep-red transition-colors hover:bg-deep-red hover:text-white active:bg-deep-red active:text-white"
-          >
-            장바구니 담기
-          </button>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Link
+              href={`/products/${product.id}`}
+              className="flex h-11 items-center justify-center rounded-lg border border-border text-sm font-semibold text-foreground hover:bg-warm-beige"
+            >
+              상세보기
+            </Link>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                addItem(product, 1);
+              }}
+              className="flex h-11 items-center justify-center rounded-lg border border-deep-red bg-white text-sm font-semibold text-deep-red transition-colors hover:bg-deep-red hover:text-white"
+            >
+              담기
+            </button>
+          </div>
         </div>
       </div>
     </article>

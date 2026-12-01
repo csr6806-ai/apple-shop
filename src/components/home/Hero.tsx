@@ -1,13 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { BRAND } from "@/data/brand";
 
 export default function Hero() {
-  const scrollToProducts = () => {
-    document.getElementById("products")?.scrollIntoView({ behavior: "smooth" });
-  };
-
   return (
     <section className="relative flex min-h-[100svh] w-full items-end overflow-hidden sm:min-h-[92vh]">
       <Image
@@ -34,19 +31,18 @@ export default function Hero() {
           당일 수확해 문 앞까지 보내드립니다.
         </p>
         <div className="animate-fade-up-delay-2 mt-7 flex w-full max-w-md flex-col gap-3 sm:mt-8 sm:max-w-none sm:flex-row">
-          <button
-            type="button"
-            onClick={scrollToProducts}
+          <Link
+            href="/products"
             className="inline-flex h-12 items-center justify-center rounded-lg bg-deep-red px-7 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-colors hover:bg-deep-red-dark sm:text-base"
           >
             지금 사과 주문하기
-          </button>
-          <a
+          </Link>
+          <Link
             href="/farm"
             className="inline-flex h-12 items-center justify-center rounded-lg border border-white/40 bg-white/10 px-7 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20 sm:text-base"
           >
             농장 이야기 보기
-          </a>
+          </Link>
         </div>
       </div>
     </section>

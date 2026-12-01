@@ -141,13 +141,35 @@ export default function OrderCompletePage() {
           </div>
         </div>
 
-        <Link
-          href="/"
-          className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-deep-red text-sm font-semibold text-white transition-colors hover:bg-deep-red-dark"
-        >
-          <Home className="h-4 w-4" />
-          홈으로 돌아가기
-        </Link>
+        {(order.couponCode || order.discountAmount) && (
+          <p className="mt-4 text-sm text-forest-green">
+            쿠폰 {order.couponCode}
+            {order.discountAmount
+              ? ` · ${formatPrice(order.discountAmount)} 할인 적용`
+              : ""}
+          </p>
+        )}
+
+        <div className="mt-8 grid gap-2 sm:grid-cols-2">
+          <Link
+            href={`/order-track`}
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-border text-sm font-semibold text-foreground hover:bg-warm-beige"
+          >
+            <Package className="h-4 w-4" />
+            배송 조회하기
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-deep-red text-sm font-semibold text-white transition-colors hover:bg-deep-red-dark"
+          >
+            <Home className="h-4 w-4" />
+            홈으로 돌아가기
+          </Link>
+        </div>
+        <p className="mt-3 text-xs text-muted">
+          비회원은 주문번호 <strong>{order.orderNumber}</strong>와 연락처로
+          조회할 수 있습니다.
+        </p>
       </div>
     </div>
   );

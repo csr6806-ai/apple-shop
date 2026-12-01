@@ -21,10 +21,11 @@ export const BRAND = {
 
 export const SITE_NAV = [
   { href: "/farm", label: "농장소개" },
-  { href: "/#products", label: "사과구매" },
+  { href: "/products", label: "사과구매" },
   { href: "/gifts", label: "선물추천" },
   { href: "/story", label: "산지이야기" },
   { href: "/journal", label: "재배일지" },
   { href: "/#reviews", label: "고객후기" },
+  { href: "/order-track", label: "주문조회" },
   { href: "/support", label: "고객센터" },
 ] as const;

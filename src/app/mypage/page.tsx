@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import TrackingStepper from "@/components/order/TrackingStepper";
 import { formatPrice } from "@/data/products";
 import { paymentLabels } from "@/data/payments";
 import { useAuth } from "@/contexts/AuthContext";
@@ -256,12 +257,13 @@ export default function MyPage() {
                         <p className="mt-1 text-xs font-semibold text-forest-green">
                           {order.status}
                         </p>
-                        {order.tracking_number && (
-                          <p className="mt-1 text-xs text-muted">
-                            송장 {order.tracking_number}
-                          </p>
-                        )}
                       </div>
+                    </div>
+                    <div className="mt-4">
+                      <TrackingStepper
+                        status={order.status}
+                        trackingNumber={order.tracking_number}
+                      />
                     </div>
                   </li>
                 ))}

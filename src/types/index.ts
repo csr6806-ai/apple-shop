@@ -72,4 +72,6 @@ export interface OrderCompleteInfo {
   itemCount: number;
   depositorName?: string;
   cardInstallment?: string;
+  couponCode?: string;
+  discountAmount?: number;
 }

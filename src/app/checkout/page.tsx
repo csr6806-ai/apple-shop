@@ -33,6 +33,11 @@ import {
   paymentOptions,
 } from "@/data/payments";
 import {
+  calcCouponDiscount,
+  findCoupon,
+  type Coupon,
+} from "@/data/coupons";
+import {
   formatPhoneInput,
   scrollToFirstError,
   validateCheckout,
@@ -92,6 +97,9 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [touched, setTouched] = useState<Partial<Record<string, boolean>>>({});
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [couponMessage, setCouponMessage] = useState("");
 
   useEffect(() => {
     setHydrated(true);
@@ -127,9 +135,34 @@ export default function CheckoutPage() {
     () => items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
     [items],
   );
-  const shippingFee =
+  const baseShippingFee =
     subtotal === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
-  const total = subtotal + shippingFee;
+  const couponResult = useMemo(() => {
+    if (!appliedCoupon) {
+      return { discount: 0, shippingAfter: baseShippingFee };
+    }
+    return calcCouponDiscount(appliedCoupon, subtotal, baseShippingFee);
+  }, [appliedCoupon, subtotal, baseShippingFee]);
+  const shippingFee = couponResult.shippingAfter;
+  const discountAmount = couponResult.discount;
+  const total = Math.max(0, subtotal - discountAmount + shippingFee);
+
+  const applyCoupon = () => {
+    const found = findCoupon(couponInput);
+    if (!found) {
+      setAppliedCoupon(null);
+      setCouponMessage("유효하지 않은 쿠폰 코드입니다.");
+      return;
+    }
+    const result = calcCouponDiscount(found, subtotal, baseShippingFee);
+    if (result.message) {
+      setAppliedCoupon(null);
+      setCouponMessage(result.message);
+      return;
+    }
+    setAppliedCoupon(found);
+    setCouponMessage(`${found.label}이(가) 적용되었습니다.`);
+  };
 
   const updateField = <K extends keyof CheckoutFormData>(
     key: K,
@@ -247,6 +280,10 @@ export default function CheckoutPage() {
           ? `할부:${cardInstallment === "0" ? "일시불" : `${cardInstallment}개월`}`
           : null;
 
+    const couponExtra = appliedCoupon
+      ? `쿠폰:${appliedCoupon.code}(-${discountAmount.toLocaleString("ko-KR")}원)`
+      : null;
+
     if (!isSupabaseConfigured()) {
       setSubmitError(
         "주문은 DB에만 저장됩니다. .env.local에 Supabase URL/키를 설정해 주세요.",
@@ -266,7 +303,9 @@ export default function CheckoutPage() {
         zip_code: form.zipCode.trim(),
         address: form.address.trim(),
         address_detail: form.addressDetail.trim() || null,
-        delivery_memo: [deliveryMemo, paymentExtra].filter(Boolean).join(" / "),
+        delivery_memo: [deliveryMemo, paymentExtra, couponExtra]
+          .filter(Boolean)
+          .join(" / "),
         items: orderItems,
         total_amount: total,
         payment_method: form.paymentMethod,
@@ -294,6 +333,8 @@ export default function CheckoutPage() {
         form.paymentMethod === "bank" ? depositorName.trim() : undefined,
       cardInstallment:
         form.paymentMethod === "card" ? cardInstallment : undefined,
+      couponCode: appliedCoupon?.code,
+      discountAmount: discountAmount || undefined,
     };
 
     sessionStorage.setItem("apple-shop-last-order", JSON.stringify(orderInfo));
@@ -315,7 +356,7 @@ export default function CheckoutPage() {
         <h1 className="text-2xl font-bold text-foreground">장바구니가 비어 있습니다</h1>
         <p className="mt-3 text-sm text-muted">주문할 상품을 먼저 담아주세요.</p>
         <Link
-          href="/#products"
+          href="/products"
           className="mt-8 inline-flex h-11 items-center justify-center rounded-lg bg-deep-red px-6 text-sm font-semibold text-white hover:bg-deep-red-dark"
         >
           상품 보러가기
@@ -848,11 +889,48 @@ export default function CheckoutPage() {
               ))}
             </ul>
 
-            <dl className="mt-5 space-y-2 border-t border-border pt-4 text-sm">
+            <div className="mt-5 border-t border-border pt-4">
+              <p className="text-sm font-semibold text-foreground">쿠폰 코드</p>
+              <div className="mt-2 flex gap-2">
+                <input
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="예: WELCOME3000"
+                  className="h-10 flex-1 rounded-lg border border-border bg-cream px-3 text-sm outline-none focus:border-forest-green"
+                />
+                <button
+                  type="button"
+                  onClick={applyCoupon}
+                  className="h-10 shrink-0 rounded-lg border border-forest-green px-3 text-sm font-semibold text-forest-green hover:bg-forest-green/5"
+                >
+                  적용
+                </button>
+              </div>
+              {couponMessage && (
+                <p
+                  className={`mt-2 text-xs ${
+                    appliedCoupon ? "text-forest-green" : "text-deep-red"
+                  }`}
+                >
+                  {couponMessage}
+                </p>
+              )}
+              <p className="mt-2 text-[11px] text-muted">
+                체험 코드: WELCOME3000 · APPLE10 · FREESHIP
+              </p>
+            </div>
+
+            <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted">상품 금액</dt>
                 <dd>{formatPrice(subtotal)}</dd>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-forest-green">
+                  <dt>쿠폰 할인</dt>
+                  <dd>-{formatPrice(discountAmount)}</dd>
+                </div>
+              )}
               <div className="flex justify-between">
                 <dt className="text-muted">배송비</dt>
                 <dd>{shippingFee === 0 ? "무료" : formatPrice(shippingFee)}</dd>

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu, ShoppingBag, UserRound, X } from "lucide-react";
+import { Heart, LogOut, Menu, ShoppingBag, UserRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BRAND, SITE_NAV } from "@/data/brand";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCartStore } from "@/store/cartStore";
+import { useWishlistStore } from "@/store/wishlistStore";
 
 export default function Header() {
   const pathname = usePathname();
@@ -18,6 +19,7 @@ export default function Header() {
   const itemCount = useCartStore((s) =>
     s.items.reduce((sum, item) => sum + item.quantity, 0),
   );
+  const wishCount = useWishlistStore((s) => s.ids.length);
 
   useEffect(() => {
     setMounted(true);
@@ -115,6 +117,20 @@ export default function Header() {
                 로그인
               </Link>
             ))}
+
+          <Link
+            href="/wishlist"
+            aria-label="찜 목록"
+            className="relative flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-warm-beige"
+            onClick={() => setMobileOpen(false)}
+          >
+            <Heart className="h-5 w-5" />
+            {mounted && wishCount > 0 && (
+              <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-forest-green px-1 text-[11px] font-bold text-white">
+                {wishCount > 99 ? "99+" : wishCount}
+              </span>
+            )}
+          </Link>
 
           <button
             type="button"
