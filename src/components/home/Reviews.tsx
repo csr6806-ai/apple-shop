@@ -4,6 +4,11 @@ import { Star } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { products } from "@/data/products";
 import { initialReviews } from "@/data/reviews";
+import {
+  appendStoredReview,
+  loadStoredReviews,
+  mergeReviews,
+} from "@/lib/reviews-storage";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { Review } from "@/types";
 
@@ -53,6 +58,24 @@ function formatReviewDate(iso: string) {
     .replace(/\.$/, "");
 }
 
+function mapRemoteReview(row: {
+  id: string;
+  author_name: string;
+  rating: number;
+  content: string;
+  product_name: string;
+  created_at: string;
+}): Review {
+  return {
+    id: row.id,
+    author: row.author_name,
+    rating: row.rating,
+    content: row.content,
+    productName: row.product_name,
+    date: formatReviewDate(row.created_at),
+  };
+}
+
 export default function Reviews() {
   const [reviews, setReviews] = useState<Review[]>(initialReviews);
   const [loading, setLoading] = useState(true);
@@ -60,7 +83,9 @@ export default function Reviews() {
   const [rating, setRating] = useState(5);
   const [content, setContent] = useState("");
   const [author, setAuthor] = useState("");
-  const [productName, setProductName] = useState(products[1]?.name ?? products[0]?.name ?? "");
+  const [productName, setProductName] = useState(
+    products[1]?.name ?? products[0]?.name ?? "",
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -68,8 +93,13 @@ export default function Reviews() {
     let cancelled = false;
 
     async function loadReviews() {
+      const stored = loadStoredReviews();
+
       if (!isSupabaseConfigured()) {
-        setLoading(false);
+        if (!cancelled) {
+          setReviews(mergeReviews(stored));
+          setLoading(false);
+        }
         return;
       }
 
@@ -77,36 +107,32 @@ export default function Reviews() {
         .from("reviews")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(20);
+        .limit(50);
 
       if (cancelled) return;
 
       if (fetchError) {
         console.error(fetchError);
-        setError("후기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        // DB 실패해도 로컬 저장 후기는 보여줌
+        setReviews(mergeReviews(stored));
         setLoading(false);
         return;
       }
 
-      if (data && data.length > 0) {
-        setReviews(
-          (data as Array<{
+      const remote = (data ?? []).map((row) =>
+        mapRemoteReview(
+          row as {
             id: string;
             author_name: string;
             rating: number;
             content: string;
             product_name: string;
             created_at: string;
-          }>).map((row) => ({
-            id: row.id,
-            author: row.author_name,
-            rating: row.rating,
-            content: row.content,
-            productName: row.product_name,
-            date: formatReviewDate(row.created_at),
-          })),
-        );
-      }
+          },
+        ),
+      );
+
+      setReviews(mergeReviews(stored, remote));
       setLoading(false);
     }
 
@@ -130,6 +156,8 @@ export default function Reviews() {
       product_name: productName,
     };
 
+    let newReview: Review | null = null;
+
     if (isSupabaseConfigured()) {
       const { data, error: insertError } = await getSupabase()
         .from("reviews")
@@ -139,41 +167,44 @@ export default function Reviews() {
 
       if (insertError || !data) {
         console.error(insertError);
+        // DB 저장 실패해도 로컬에 저장해 새로고침 후에도 보이게 함
+        newReview = {
+          id: `local-${Date.now()}`,
+          author: payload.author_name,
+          rating: payload.rating,
+          content: payload.content,
+          productName: payload.product_name,
+          date: formatReviewDate(new Date().toISOString()),
+        };
         setError(
-          "후기 저장에 실패했습니다. Supabase 키·테이블 생성 여부를 확인해 주세요.",
+          "서버 저장에 실패해 이 브라우저에만 임시 저장되었습니다. Supabase 설정을 확인해 주세요.",
         );
-        setSubmitting(false);
-        return;
+      } else {
+        newReview = mapRemoteReview(
+          data as {
+            id: string;
+            author_name: string;
+            rating: number;
+            content: string;
+            product_name: string;
+            created_at: string;
+          },
+        );
       }
-
-      const row = data as {
-        id: string;
-        author_name: string;
-        rating: number;
-        content: string;
-        product_name: string;
-        created_at: string;
-      };
-
-      const newReview: Review = {
-        id: row.id,
-        author: row.author_name,
-        rating: row.rating,
-        content: row.content,
-        productName: row.product_name,
-        date: formatReviewDate(row.created_at),
-      };
-      setReviews((prev) => [newReview, ...prev]);
     } else {
-      const newReview: Review = {
-        id: `r-${Date.now()}`,
+      newReview = {
+        id: `local-${Date.now()}`,
         author: payload.author_name,
         rating: payload.rating,
         content: payload.content,
         productName: payload.product_name,
         date: formatReviewDate(new Date().toISOString()),
       };
-      setReviews((prev) => [newReview, ...prev]);
+    }
+
+    if (newReview) {
+      appendStoredReview(newReview);
+      setReviews((prev) => mergeReviews([newReview!], prev));
     }
 
     setContent("");
@@ -271,7 +302,9 @@ export default function Reviews() {
         )}
 
         {loading ? (
-          <p className="mt-10 text-center text-sm text-muted">후기를 불러오는 중...</p>
+          <p className="mt-10 text-center text-sm text-muted">
+            후기를 불러오는 중...
+          </p>
         ) : (
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {reviews.map((review) => (
