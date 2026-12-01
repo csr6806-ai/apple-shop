@@ -1,0 +1,138 @@
+"use client";
+
+import Link from "next/link";
+import { CheckCircle2, Home, Package } from "lucide-react";
+import { useEffect, useState } from "react";
+import { formatPrice } from "@/data/products";
+import type { OrderCompleteInfo, PaymentMethod } from "@/types";
+
+const paymentLabels: Record<PaymentMethod, string> = {
+  bank: "무통장입금",
+  card: "신용카드",
+  kakaopay: "카카오페이",
+};
+
+export default function OrderCompletePage() {
+  const [order, setOrder] = useState<OrderCompleteInfo | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    const raw = sessionStorage.getItem("apple-shop-last-order");
+    if (raw) {
+      try {
+        setOrder(JSON.parse(raw) as OrderCompleteInfo);
+      } catch {
+        setOrder(null);
+      }
+    }
+    setHydrated(true);
+  }, []);
+
+  if (!hydrated) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 text-center text-muted sm:px-6">
+        주문 정보를 확인하는 중...
+      </div>
+    );
+  }
+
+  if (!order) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center px-4 py-24 text-center sm:px-6">
+        <h1 className="text-2xl font-bold text-foreground">주문 정보가 없습니다</h1>
+        <p className="mt-3 text-sm text-muted">
+          정상적인 주문 절차를 통해 접근해 주세요.
+        </p>
+        <Link
+          href="/"
+          className="mt-8 inline-flex h-11 items-center gap-2 rounded-lg bg-deep-red px-6 text-sm font-semibold text-white hover:bg-deep-red-dark"
+        >
+          <Home className="h-4 w-4" />
+          홈으로 돌아가기
+        </Link>
+      </div>
+    );
+  }
+
+  const arrival = new Date();
+  arrival.setDate(arrival.getDate() + 3);
+  const arrivalLabel = arrival.toLocaleDateString("ko-KR", {
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+  });
+
+  return (
+    <div className="bg-cream px-4 py-16 sm:px-6 sm:py-20">
+      <div className="mx-auto max-w-xl border border-border bg-white p-6 text-center sm:p-10">
+        <CheckCircle2 className="mx-auto h-14 w-14 text-forest-green" strokeWidth={1.5} />
+        <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          주문이 완료되었습니다
+        </h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted">
+          신선한 사과를 정성껏 포장해 보내드리겠습니다.
+        </p>
+
+        <div className="mt-8 space-y-3 rounded-xl bg-warm-beige/70 p-5 text-left text-sm">
+          <div className="flex justify-between gap-4">
+            <span className="text-muted">주문 번호</span>
+            <span className="font-semibold text-foreground">{order.orderNumber}</span>
+          </div>
+          <div className="flex justify-between gap-4">
+            <span className="text-muted">결제 수단</span>
+            <span className="font-medium text-foreground">
+              {paymentLabels[order.paymentMethod]}
+            </span>
+          </div>
+          <div className="flex justify-between gap-4">
+            <span className="text-muted">주문 수량</span>
+            <span className="font-medium text-foreground">
+              {order.itemCount}개
+            </span>
+          </div>
+          <div className="flex justify-between gap-4 border-t border-border pt-3">
+            <span className="text-muted">결제 금액</span>
+            <span className="font-bold text-deep-red">
+              {formatPrice(order.totalAmount)}
+            </span>
+          </div>
+        </div>
+
+        {order.paymentMethod === "bank" && (
+          <div className="mt-5 rounded-xl border border-deep-red/20 bg-deep-red/5 p-5 text-left">
+            <p className="text-sm font-bold text-deep-red">입금 계좌 안내</p>
+            <p className="mt-2 text-sm leading-relaxed text-foreground">
+              농협 123-4567-8910-12
+              <br />
+              예금주: 아침이슬과수원(김청송)
+            </p>
+            <p className="mt-2 text-xs text-muted">
+              입금자명은 주문자 성함과 동일하게 해 주세요. 입금 확인 후 발송됩니다.
+            </p>
+          </div>
+        )}
+
+        <div className="mt-5 flex items-start gap-3 rounded-xl border border-border p-4 text-left">
+          <Package className="mt-0.5 h-5 w-5 shrink-0 text-forest-green" />
+          <div>
+            <p className="text-sm font-semibold text-foreground">예상 배송 일정</p>
+            <p className="mt-1 text-sm text-muted">
+              당일·익일 발송 후 평균 2~3일 소요
+              <br />
+              예상 도착: <span className="font-medium text-foreground">{arrivalLabel}</span>{" "}
+              전후
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href="/"
+          className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-deep-red text-sm font-semibold text-white transition-colors hover:bg-deep-red-dark"
+        >
+          <Home className="h-4 w-4" />
+          홈으로 돌아가기
+        </Link>
+      </div>
+    </div>
+  );
+}

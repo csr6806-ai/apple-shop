@@ -1,0 +1,60 @@
+export type ProductBadge = "BEST" | "추천" | null;
+
+export interface Product {
+  id: string;
+  name: string;
+  category: string;
+  shortDescription: string;
+  price: number;
+  weight: string;
+  image: string;
+  badge: ProductBadge;
+  brix: string;
+  size: string;
+  storage: string;
+  shipping: string;
+  detailDescription: string;
+}
+
+export interface CartItem {
+  product: Product;
+  quantity: number;
+}
+
+export interface Review {
+  id: string;
+  author: string;
+  rating: number;
+  content: string;
+  date: string;
+  productName: string;
+}
+
+export interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+export type PaymentMethod = "bank" | "card" | "kakaopay";
+
+export type { OrderStatus, OrderItemJson, OrderRow, ReviewRow } from "./database";
+
+export interface CheckoutFormData {
+  ordererName: string;
+  ordererPhone: string;
+  recipientName: string;
+  recipientPhone: string;
+  zipCode: string;
+  address: string;
+  addressDetail: string;
+  deliveryRequest: string;
+  paymentMethod: PaymentMethod;
+}
+
+export interface OrderCompleteInfo {
+  orderNumber: string;
+  paymentMethod: PaymentMethod;
+  totalAmount: number;
+  itemCount: number;
+}

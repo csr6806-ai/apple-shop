@@ -1,0 +1,66 @@
+export type OrderStatus = "입금대기" | "결제완료" | "배송중" | "배송완료";
+
+export type PaymentMethodDb = "bank" | "card" | "kakaopay";
+
+export interface OrderItemJson {
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  image: string;
+}
+
+export interface OrderRow {
+  id: string;
+  order_number: string;
+  orderer_name: string;
+  orderer_phone: string;
+  recipient_name: string;
+  recipient_phone: string;
+  zip_code: string;
+  address: string;
+  address_detail: string | null;
+  delivery_memo: string | null;
+  items: OrderItemJson[];
+  total_amount: number;
+  payment_method: PaymentMethodDb;
+  status: OrderStatus;
+  tracking_number: string | null;
+  created_at: string;
+}
+
+export interface ReviewRow {
+  id: string;
+  author_name: string;
+  rating: number;
+  content: string;
+  product_name: string;
+  created_at: string;
+}
+
+export interface Database {
+  public: {
+    Tables: {
+      orders: {
+        Row: OrderRow;
+        Insert: Omit<OrderRow, "id" | "created_at"> & {
+          id?: string;
+          created_at?: string;
+          tracking_number?: string | null;
+          address_detail?: string | null;
+          delivery_memo?: string | null;
+          status?: OrderStatus;
+        };
+        Update: Partial<OrderRow>;
+      };
+      reviews: {
+        Row: ReviewRow;
+        Insert: Omit<ReviewRow, "id" | "created_at"> & {
+          id?: string;
+          created_at?: string;
+        };
+        Update: Partial<ReviewRow>;
+      };
+    };
+  };
+}
