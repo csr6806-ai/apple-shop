@@ -226,8 +226,18 @@ export default function WishlistPage() {
             ))}
           </ul>
         )}
-        {mounted && ids.length > 0 && (
-          <p className="mt-4 text-xs text-muted">총 {ids.length}개 상품</p>
+        {mounted && products.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p className="text-xs text-muted">총 {products.length}개 상품</p>
+            <p className="font-semibold text-foreground">
+              합계{" "}
+              <span className="text-deep-red">
+                {formatPrice(
+                  products.reduce((sum, p) => sum + p.price, 0),
+                )}
+              </span>
+            </p>
+          </div>
         )}
       </div>
     </div>

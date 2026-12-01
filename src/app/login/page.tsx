@@ -210,12 +210,20 @@ function LoginForm() {
           )}
 
           {error && (
-            <p className="rounded-lg bg-deep-red/10 px-3 py-2 text-sm text-deep-red">
+            <p
+              role="alert"
+              aria-live="assertive"
+              className="rounded-lg bg-deep-red/10 px-3 py-2 text-sm text-deep-red"
+            >
               {error}
             </p>
           )}
           {info && (
-            <p className="rounded-lg bg-forest-green/10 px-3 py-2 text-sm text-forest-green">
+            <p
+              role="status"
+              aria-live="polite"
+              className="rounded-lg bg-forest-green/10 px-3 py-2 text-sm text-forest-green"
+            >
               {info}
             </p>
           )}

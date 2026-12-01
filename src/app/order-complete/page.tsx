@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { BANK_ACCOUNT, paymentLabels } from "@/data/payments";
 import { formatPrice } from "@/data/products";
 import CopyTextButton from "@/components/ui/CopyTextButton";
+import PageShareButton from "@/components/ui/PageShareButton";
 import type { OrderCompleteInfo } from "@/types";
 
 export default function OrderCompletePage() {
@@ -181,7 +182,13 @@ export default function OrderCompletePage() {
           </p>
         )}
 
-        <div className="mt-8 grid gap-2 sm:grid-cols-2">
+        <div className="mt-6 flex justify-center">
+          <PageShareButton
+            title={`주문 ${order.orderNumber} 완료`}
+            text="부부워커 사과 주문이 완료되었습니다."
+          />
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
           <Link
             href={`/order-track?order=${encodeURIComponent(order.orderNumber)}`}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-border text-sm font-semibold text-foreground hover:bg-warm-beige"

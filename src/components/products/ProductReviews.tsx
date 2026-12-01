@@ -286,9 +286,21 @@ export default function ProductReviews({
       {loading ? (
         <p className="mt-6 text-sm text-muted">후기 불러오는 중...</p>
       ) : reviews.length === 0 ? (
-        <p className="mt-6 text-sm text-muted">
-          이 상품의 첫 후기를 남겨 주세요.
-        </p>
+        <div className="mt-6 rounded-xl border border-dashed border-border bg-white px-4 py-8 text-center">
+          <p className="text-sm font-semibold text-foreground">
+            아직 후기가 없습니다
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            이 상품의 첫 후기를 남겨 주세요. 다른 고객에게 큰 도움이 됩니다.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowForm(true)}
+            className="mt-4 inline-flex h-10 items-center rounded-lg bg-forest-green px-4 text-sm font-semibold text-white"
+          >
+            첫 후기 작성하기
+          </button>
+        </div>
       ) : visibleReviews.length === 0 ? (
         <p className="mt-6 text-sm text-muted">
           선택한 별점 조건에 맞는 후기가 없습니다.

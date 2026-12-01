@@ -2,6 +2,7 @@
 
 import CartDrawer from "@/components/cart/CartDrawer";
 import CartResumeBanner from "@/components/cart/CartResumeBanner";
+import CompareBar from "@/components/products/CompareBar";
 import AnnouncementBar from "@/components/ui/AnnouncementBar";
 import BackToTop from "@/components/ui/BackToTop";
 import Toast from "@/components/ui/Toast";
@@ -14,6 +15,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       {children}
       <CartDrawer />
       <CartResumeBanner />
+      <CompareBar />
       <Toast />
       <BackToTop />
     </AuthProvider>

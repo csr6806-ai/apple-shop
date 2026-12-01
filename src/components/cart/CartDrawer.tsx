@@ -257,14 +257,15 @@ export default function CartDrawer() {
                     {getFreeShippingUpsells(
                       items.map((i) => i.product.id),
                       remaining,
-                    ).map((product) => (
+                    ).map((product, index) => (
                       <button
                         key={product.id}
                         type="button"
                         onClick={() =>
                           addItem(product, 1, { keepOpen: true })
                         }
-                        className="min-w-[140px] shrink-0 rounded-lg border border-border bg-white p-2 text-left hover:border-forest-green"
+                        style={{ animationDelay: `${index * 60}ms` }}
+                        className="min-w-[140px] shrink-0 animate-fade-up rounded-lg border border-border bg-white p-2 text-left transition-transform hover:scale-[1.02] hover:border-forest-green"
                       >
                         <div className="relative h-16 w-full overflow-hidden rounded bg-warm-beige">
                           <Image

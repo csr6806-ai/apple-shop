@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { Product } from "@/types";
 import { AVAILABILITY_LABEL, formatPrice } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useCompareStore } from "@/store/compareStore";
 import { useToastStore } from "@/store/toastStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 
@@ -21,6 +22,8 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
   const showToast = useToastStore((s) => s.show);
   const toggleWish = useWishlistStore((s) => s.toggle);
   const wished = useWishlistStore((s) => s.has(product.id));
+  const toggleCompare = useCompareStore((s) => s.toggle);
+  const comparing = useCompareStore((s) => s.has(product.id));
   const [imgLoaded, setImgLoaded] = useState(false);
 
   return (
@@ -123,6 +126,30 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
               담기
             </button>
           </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              const wasComparing = comparing;
+              const result = toggleCompare(product.id);
+              if (!result.ok) {
+                showToast(result.message || "비교에 실패했습니다");
+                return;
+              }
+              showToast(
+                wasComparing
+                  ? "비교함에서 제거했습니다"
+                  : "비교함에 담았습니다 (최대 2개)",
+              );
+            }}
+            className={`mt-2 h-9 w-full rounded-lg text-xs font-semibold ${
+              comparing
+                ? "bg-forest-green/10 text-forest-green"
+                : "border border-border text-muted hover:bg-warm-beige hover:text-foreground"
+            }`}
+          >
+            {comparing ? "비교 중 · 빼기" : "비교하기"}
+          </button>
         </div>
       </div>
     </article>

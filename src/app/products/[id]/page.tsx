@@ -4,8 +4,8 @@ import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
 import { formatPrice, getProductById, products } from "@/data/products";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import ProductDetailTabs from "@/components/products/ProductDetailTabs";
 import ProductPurchasePanel from "@/components/products/ProductPurchasePanel";
-import ProductReviews from "@/components/products/ProductReviews";
 import ProductShareButton from "@/components/products/ProductShareButton";
 import ProductViewTracker from "@/components/products/ProductViewTracker";
 import RecentlyViewed from "@/components/products/RecentlyViewed";
@@ -125,16 +125,11 @@ export default async function ProductDetailPage({ params }: PageProps) {
               </div>
             </dl>
 
-            <p className="mt-5 text-sm leading-7 text-muted">
-              {product.detailDescription}
-            </p>
-            <p className="mt-3 text-sm text-muted">보관: {product.storage}</p>
-
             <ProductPurchasePanel product={product} />
           </div>
         </div>
 
-        <ProductReviews productName={product.name} />
+        <ProductDetailTabs product={product} />
 
         <RelatedProducts products={related} />
         <RecentlyViewed excludeId={product.id} />

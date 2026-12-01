@@ -1244,6 +1244,7 @@ function CheckoutPageInner() {
                   }}
                   onBlur={() => markTouched("recipientName")}
                   placeholder="홍길동"
+                  autoComplete="shipping name"
                 />
                 <Field
                   fieldKey="recipientPhone"
@@ -1259,6 +1260,7 @@ function CheckoutPageInner() {
                   onBlur={() => markTouched("recipientPhone")}
                   placeholder="010-1234-5678"
                   inputMode="numeric"
+                  autoComplete="shipping tel"
                 />
 
                 <div className="sm:col-span-2" data-field="zipCode">
@@ -1325,6 +1327,7 @@ function CheckoutPageInner() {
                     placeholder="동/호수, 건물명 등"
                     inputRef={detailRef}
                     hint="예: 101동 1203호"
+                    autoComplete="address-line2"
                   />
                 </div>
 

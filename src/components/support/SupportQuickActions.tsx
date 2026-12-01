@@ -130,6 +130,18 @@ export default function SupportQuickActions() {
             >
               비회원 조회
             </Link>
+            <Link
+              href="/products"
+              className="inline-flex h-9 items-center rounded-lg border border-border bg-white px-3 text-xs font-semibold"
+            >
+              사과 구매
+            </Link>
+            <Link
+              href="/gifts"
+              className="inline-flex h-9 items-center rounded-lg border border-border bg-white px-3 text-xs font-semibold"
+            >
+              선물추천
+            </Link>
           </div>
         </div>
       </div>

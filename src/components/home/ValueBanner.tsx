@@ -1,4 +1,7 @@
+"use client";
+
 import { HeartHandshake, Leaf, ShieldCheck, Truck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 const values = [
   {
@@ -25,13 +28,37 @@ const values = [
 ];
 
 export default function ValueBanner() {
+  const ref = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setVisible(true);
+      },
+      { threshold: 0.2 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <section className="border-b border-border bg-white">
+    <section
+      ref={ref}
+      className={`border-b border-border bg-white transition-all duration-700 ${
+        visible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+      }`}
+    >
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:gap-8 sm:px-6 sm:py-10 md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:py-12">
-        {values.map((value) => (
+        {values.map((value, index) => (
           <div
             key={value.title}
-            className="flex gap-3 sm:gap-4 md:flex-col md:items-start md:text-left"
+            style={{ transitionDelay: visible ? `${index * 80}ms` : "0ms" }}
+            className={`flex gap-3 transition-all duration-500 sm:gap-4 md:flex-col md:items-start md:text-left ${
+              visible ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
+            }`}
           >
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warm-beige text-forest-green sm:h-12 sm:w-12">
               <value.icon className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={1.75} />
