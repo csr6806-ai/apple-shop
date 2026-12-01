@@ -1,9 +1,17 @@
 import type { PaymentMethod } from "@/types";
 
 /**
- * 네이버쇼핑(Npay) 주문서와 동일한 결제수단 구성
- * 참고: help.pay.naver.com — 카드 간편결제, 계좌 간편결제, Npay 머니,
- * 신용/체크카드, 휴대폰 결제, 무통장입금 (+ 포인트는 금액 차감 UI)
+ * 네이버쇼핑 Npay 주문서 결제수단 (실서비스 기준)
+ *
+ * 간편결제: 카드 간편결제 · 계좌 간편결제 · Npay 머니
+ * 일반결제: 삼성페이 · 신용/체크카드 · 휴대폰 · 무통장입금
+ * (Npay 포인트는 결제수단이 아니라 금액 차감)
+ *
+ * 참고:
+ * - help.pay.naver.com (카드/계좌 간편결제, 머니, 무통장)
+ * - 삼성전자 뉴스룸: 일반결제에 삼성페이 별도 노출
+ * - 전자신문: 일반결제에 애플페이 추가 (기기 환경 제한)
+ * - 카카오페이·토스페이는 네이버쇼핑에 미연동
  */
 export interface PaymentOption {
   id: PaymentMethod;
@@ -14,12 +22,12 @@ export interface PaymentOption {
   mode: "real" | "sim" | "deposit";
 }
 
-/** 주문서에 노출하는 결제수단 (네이버쇼핑 정렬) */
+/** 주문서 노출 순서 = 네이버쇼핑 Npay 주문서 */
 export const paymentOptions: PaymentOption[] = [
   {
     id: "naverpay",
-    label: "네이버페이 카드",
-    desc: "등록 카드로 간편결제 (네이버페이)",
+    label: "카드 간편결제",
+    desc: "등록한 카드로 Npay 비밀번호 결제",
     badge: "실결제",
     group: "간편결제",
     mode: "real",
@@ -27,18 +35,26 @@ export const paymentOptions: PaymentOption[] = [
   {
     id: "account",
     label: "계좌 간편결제",
-    desc: "연결 계좌에서 바로 출금 (퀵계좌이체)",
+    desc: "등록 계좌에서 바로 출금",
     badge: "실결제",
     group: "간편결제",
     mode: "real",
   },
   {
     id: "npay_money",
-    label: "네이버페이 머니",
-    desc: "머니 충전결제 시뮬레이션 (Npay 가맹 전용 수단)",
+    label: "Npay 머니",
+    desc: "머니 충전결제 (Npay 전용 · 현재 시뮬레이션)",
     badge: "시뮬레이션",
     group: "간편결제",
     mode: "sim",
+  },
+  {
+    id: "samsungpay",
+    label: "삼성페이",
+    desc: "일반결제 · 갤럭시에서 간편 결제",
+    badge: "실결제",
+    group: "일반결제",
+    mode: "real",
   },
   {
     id: "card",
@@ -49,8 +65,16 @@ export const paymentOptions: PaymentOption[] = [
     mode: "real",
   },
   {
+    id: "applepay",
+    label: "애플페이",
+    desc: "일반결제 · Safari/Apple 기기 (미지원 환경은 안내)",
+    badge: "실결제",
+    group: "일반결제",
+    mode: "real",
+  },
+  {
     id: "phone",
-    label: "휴대폰 결제",
+    label: "휴대폰",
     desc: "통신사 소액결제",
     badge: "실결제",
     group: "일반결제",
@@ -59,24 +83,24 @@ export const paymentOptions: PaymentOption[] = [
   {
     id: "bank",
     label: "무통장입금",
-    desc: "전용(안내) 계좌 입금 후 발송 · 영업일 2일 내 입금",
+    desc: "나중에 결제 · 가상/안내 계좌 · 영업일 2일 내 입금",
     badge: "입금대기",
     group: "일반결제",
     mode: "deposit",
   },
 ];
 
-/** 과거 주문·DB 호환용 라벨 (선택지에서 제외된 수단 포함) */
 export const paymentLabels: Record<PaymentMethod, string> = {
-  naverpay: "네이버페이 카드",
+  naverpay: "카드 간편결제",
   account: "계좌 간편결제",
-  npay_money: "네이버페이 머니",
+  npay_money: "Npay 머니",
+  samsungpay: "삼성페이",
   card: "신용/체크카드",
-  phone: "휴대폰 결제",
+  applepay: "애플페이",
+  phone: "휴대폰",
   bank: "무통장입금",
   kakaopay: "카카오페이",
   tosspay: "토스페이",
-  samsungpay: "삼성페이",
 };
 
 export const CARD_INSTALLMENTS = [
@@ -96,9 +120,12 @@ export const BANK_ACCOUNT = {
   holder: "부부워커사과(김동현)",
 };
 
-/** 네이버쇼핑처럼 현금성 결제 시 안내 */
+/** Npay 카드 간편결제 등록 가능 카드사 (안내용) */
+export const NPAY_CARD_COMPANIES =
+  "신한 · 삼성 · 현대 · BC · 국민 · 롯데 · 씨티 · 하나 · 농협 · 카카오뱅크 · 우리";
+
 export const CASH_RECEIPT_HINT =
-  "계좌 간편결제·무통장입금·네이버페이 머니 이용 시 현금영수증을 신청할 수 있습니다. (실운영 PG 연동 후 주문서에서 발급)";
+  "계좌 간편결제 · Npay 머니 · 무통장입금 이용 시 현금영수증을 신청할 수 있습니다.";
 
 export function isSelectablePaymentMethod(method: string): boolean {
   return paymentOptions.some((o) => o.id === method);
@@ -110,32 +137,30 @@ export function paymentSubmitLabel(
 ): string {
   const gift = opts?.gift;
   const amount = opts?.totalLabel;
-  if (method === "naverpay") {
-    return gift ? "네이버페이로 선물 결제" : "네이버페이로 결제";
+  switch (method) {
+    case "naverpay":
+      return gift ? "카드 간편결제로 선물 결제" : "카드 간편결제";
+    case "account":
+      return gift ? "계좌 간편결제로 선물 결제" : "계좌 간편결제";
+    case "npay_money":
+      return gift ? "Npay 머니로 선물 주문" : "Npay 머니로 결제";
+    case "samsungpay":
+      return gift ? "삼성페이로 선물 결제" : "삼성페이로 결제";
+    case "applepay":
+      return gift ? "애플페이로 선물 결제" : "애플페이로 결제";
+    case "card":
+      return gift
+        ? amount
+          ? `카드로 선물 결제 · ${amount}`
+          : "카드로 선물 결제"
+        : amount
+          ? `${amount} 카드 결제`
+          : "카드 결제하기";
+    case "phone":
+      return gift ? "휴대폰으로 선물 결제" : "휴대폰으로 결제";
+    case "bank":
+      return gift ? "선물 주문 접수 (입금대기)" : "주문 접수 (입금대기)";
+    default:
+      return gift ? "선물 결제하기" : amount ? `${amount} 결제하기` : "결제하기";
   }
-  if (method === "account") {
-    return gift ? "계좌로 선물 결제" : "계좌 간편결제";
-  }
-  if (method === "npay_money") {
-    return gift ? "머니로 선물 주문(시뮬레이션)" : "머니 결제(시뮬레이션)";
-  }
-  if (method === "card") {
-    return gift
-      ? amount
-        ? `카드로 선물 결제 · ${amount}`
-        : "카드로 선물 결제"
-      : amount
-        ? `${amount} 카드 결제`
-        : "카드 결제하기";
-  }
-  if (method === "phone") {
-    return gift ? "휴대폰으로 선물 결제" : "휴대폰으로 결제";
-  }
-  if (method === "bank") {
-    return gift ? "선물 주문 접수 (입금대기)" : "주문 접수 (입금대기)";
-  }
-  if (method === "kakaopay") {
-    return gift ? "카카오페이로 선물 결제" : "카카오페이로 결제";
-  }
-  return gift ? "선물 결제하기" : amount ? `${amount} 결제하기` : "결제하기";
 }

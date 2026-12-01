@@ -37,6 +37,7 @@ import {
   BANK_ACCOUNT,
   CARD_INSTALLMENTS,
   CASH_RECEIPT_HINT,
+  NPAY_CARD_COMPANIES,
   isSelectablePaymentMethod,
   paymentOptions,
   paymentSubmitLabel,
@@ -120,10 +121,16 @@ function badgeClass(mode: "real" | "sim" | "deposit") {
 }
 
 function paymentIcon(method: PaymentMethod) {
-  if (method === "card" || method === "naverpay") return CreditCard;
+  if (method === "card" || method === "naverpay" || method === "applepay") {
+    return CreditCard;
+  }
   if (method === "phone") return Smartphone;
+  if (method === "samsungpay") return Wallet;
   return Wallet;
 }
+
+/** 데모용 Npay 포인트 보유액 (실연동 전 UI 동작용) */
+const DEMO_NPAY_POINTS = 5000;
 
 function CheckoutPageInner() {
   const router = useRouter();
@@ -163,6 +170,9 @@ function CheckoutPageInner() {
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [couponMessage, setCouponMessage] = useState("");
+  const [npayPointsInput, setNpayPointsInput] = useState("");
+  const [npayPointsUsed, setNpayPointsUsed] = useState(0);
+  const [npayPointsMessage, setNpayPointsMessage] = useState("");
   const [recentAddresses, setRecentAddresses] = useState<RecentAddress[]>([]);
   const [draftNotice, setDraftNotice] = useState("");
   const sessionDraftApplied = useRef(false);
@@ -379,8 +389,11 @@ function CheckoutPageInner() {
     return calcCouponDiscount(appliedCoupon, subtotal, baseShippingFee);
   }, [appliedCoupon, subtotal, baseShippingFee]);
   const shippingFee = couponResult.shippingAfter;
-  const discountAmount = couponResult.discount;
-  const total = Math.max(0, subtotal - discountAmount + shippingFee);
+  const couponDiscount = couponResult.discount;
+  const afterCoupon = Math.max(0, subtotal - couponDiscount + shippingFee);
+  const pointsDiscount = Math.min(npayPointsUsed, afterCoupon);
+  const discountAmount = couponDiscount + pointsDiscount;
+  const total = Math.max(0, afterCoupon - pointsDiscount);
   const freeShipRemaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const freeShipProgress = Math.min(
     100,
@@ -452,6 +465,27 @@ function CheckoutPageInner() {
     }
     setAppliedCoupon(found);
     setCouponMessage(`${found.label}이(가) 적용되었습니다.`);
+  };
+
+  const applyNpayPoints = (raw?: string) => {
+    const payable = Math.max(0, subtotal - couponDiscount + shippingFee);
+    const parsed = Number(
+      String(raw ?? npayPointsInput).replace(/[^\d]/g, "") || "0",
+    );
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setNpayPointsUsed(0);
+      setNpayPointsInput("");
+      setNpayPointsMessage("사용할 포인트를 입력해 주세요.");
+      return;
+    }
+    const capped = Math.min(parsed, DEMO_NPAY_POINTS, payable);
+    setNpayPointsUsed(capped);
+    setNpayPointsInput(String(capped));
+    setNpayPointsMessage(
+      capped < parsed
+        ? `보유·결제금액 한도에 맞춰 ${capped.toLocaleString("ko-KR")}P 적용`
+        : `${capped.toLocaleString("ko-KR")}P 사용`,
+    );
   };
 
   const updateField = <K extends keyof CheckoutFormData>(
@@ -578,8 +612,13 @@ function CheckoutPageInner() {
           : null;
 
     const couponExtra = appliedCoupon
-      ? `쿠폰:${appliedCoupon.code}(-${discountAmount.toLocaleString("ko-KR")}원)`
+      ? `쿠폰:${appliedCoupon.code}(-${couponDiscount.toLocaleString("ko-KR")}원)`
       : null;
+
+    const pointsExtra =
+      pointsDiscount > 0
+        ? `Npay포인트:-${pointsDiscount.toLocaleString("ko-KR")}P`
+        : null;
 
     const giftExtra = giftMode
       ? `선물주문 / 카드문구:${trimmedGift.slice(0, 80)}`
@@ -593,7 +632,13 @@ function CheckoutPageInner() {
       return;
     }
 
-    const memoJoined = [giftExtra, deliveryMemo, paymentExtra, couponExtra]
+    const memoJoined = [
+      giftExtra,
+      deliveryMemo,
+      paymentExtra,
+      couponExtra,
+      pointsExtra,
+    ]
       .filter(Boolean)
       .join(" / ");
     const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -618,7 +663,47 @@ function CheckoutPageInner() {
       recipientName: form.recipientName.trim(),
     };
 
-    // 카카오페이: 실제 ready → 카카오 결제창 → approve
+    // 포인트로 전액 결제된 경우 PG 없이 주문 완료
+    if (total < 1) {
+      const { error } = await getSupabase().from("orders").insert([
+        {
+          order_number: orderNumber,
+          user_id: profile?.id || null,
+          orderer_name: form.ordererName.trim(),
+          orderer_phone: form.ordererPhone.trim(),
+          recipient_name: form.recipientName.trim(),
+          recipient_phone: form.recipientPhone.trim(),
+          zip_code: form.zipCode.trim(),
+          address: form.address.trim(),
+          address_detail: form.addressDetail.trim() || null,
+          delivery_memo: memoJoined || null,
+          items: orderItems,
+          total_amount: 0,
+          payment_method: form.paymentMethod,
+          status: "결제완료",
+          tracking_number: null,
+        },
+      ]);
+      if (error) {
+        console.error(error);
+        setSubmitError(
+          error.message ||
+            "주문 저장에 실패했습니다. Supabase 테이블·권한(grants.sql)을 확인해 주세요.",
+        );
+        setSubmitting(false);
+        return;
+      }
+      sessionStorage.setItem(
+        "apple-shop-last-order",
+        JSON.stringify({ ...orderInfoBase, totalAmount: 0 }),
+      );
+      clearCheckoutDraft();
+      finishCheckout();
+      router.push("/order-complete");
+      return;
+    }
+
+    // 카카오페이: 실제 ready → 카카오 결제창 → approve (레거시)
     if (form.paymentMethod === "kakaopay") {
       try {
         const res = await fetch("/api/payments/kakao/ready", {
@@ -668,7 +753,7 @@ function CheckoutPageInner() {
       }
     }
 
-    // 토스페이먼츠 실결제: 카드 / 토스페이 / 네이버페이 / 휴대폰
+    // 토스페이먼츠 실결제: Npay 카드·계좌 간편 / 삼성·애플페이 / 카드 / 휴대폰
     if (isTossPaymentMethod(form.paymentMethod)) {
       try {
         const res = await fetch("/api/payments/toss/prepare", {
@@ -1225,24 +1310,95 @@ function CheckoutPageInner() {
               </section>
             )}
 
-            {/* 결제 수단 */}
+            {/* 결제 수단 — 네이버쇼핑 Npay 주문서 구성 */}
             <section
               className="border border-border bg-white p-5 sm:p-6"
               data-field="paymentMethod"
             >
               <h2 className="text-lg font-bold text-foreground">결제 수단</h2>
               <p className="mt-1 text-xs text-muted">
-                네이버쇼핑(Npay) 주문서와 동일한 구성입니다. Npay 포인트는 결제창에서
-                차감할 수 있습니다.
+                네이버쇼핑 Npay 주문서와 동일: 간편결제 · 일반결제. 카카오페이·토스페이는
+                미연동입니다.
               </p>
+
+              {/* Npay 포인트 (결제수단이 아닌 금액 차감) */}
+              <div className="mt-5 rounded-xl border border-border bg-warm-beige/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-foreground">Npay 포인트</p>
+                  <p className="text-xs text-muted">
+                    보유{" "}
+                    <span className="font-semibold text-foreground">
+                      {DEMO_NPAY_POINTS.toLocaleString("ko-KR")}P
+                    </span>
+                    <span className="text-muted"> (데모)</span>
+                  </p>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={npayPointsInput}
+                    onChange={(e) => {
+                      setNpayPointsInput(e.target.value.replace(/[^\d]/g, ""));
+                      setNpayPointsMessage("");
+                    }}
+                    placeholder="사용할 포인트"
+                    className="h-10 min-w-[8rem] flex-1 rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-forest-green"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => applyNpayPoints()}
+                    className="h-10 shrink-0 rounded-lg border border-forest-green px-3 text-sm font-semibold text-forest-green hover:bg-forest-green/5"
+                  >
+                    사용
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const payable = Math.max(
+                        0,
+                        subtotal - couponDiscount + shippingFee,
+                      );
+                      const all = Math.min(DEMO_NPAY_POINTS, payable);
+                      applyNpayPoints(String(all));
+                    }}
+                    className="h-10 shrink-0 rounded-lg bg-forest-green px-3 text-sm font-semibold text-white hover:bg-forest-green/90"
+                  >
+                    전액사용
+                  </button>
+                  {pointsDiscount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNpayPointsUsed(0);
+                        setNpayPointsInput("");
+                        setNpayPointsMessage("포인트 사용이 해제되었습니다.");
+                      }}
+                      className="h-10 shrink-0 px-2 text-xs font-semibold text-muted underline"
+                    >
+                      해제
+                    </button>
+                  )}
+                </div>
+                {npayPointsMessage && (
+                  <p
+                    className={`mt-2 text-xs ${
+                      pointsDiscount > 0 ? "text-forest-green" : "text-deep-red"
+                    }`}
+                  >
+                    {npayPointsMessage}
+                  </p>
+                )}
+              </div>
+
               {touched.paymentMethod && errors.paymentMethod && (
                 <p className="mt-2 text-xs text-deep-red">{errors.paymentMethod}</p>
               )}
 
-              <p className="mt-5 text-xs font-semibold tracking-wide text-muted">
+              <p className="mt-6 text-xs font-semibold tracking-wide text-muted">
                 간편결제
               </p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 {simplePay.map((option) => {
                   const selected = form.paymentMethod === option.id;
                   return (
@@ -1265,7 +1421,7 @@ function CheckoutPageInner() {
                       )}
                       <span className="flex items-center gap-2">
                         <span
-                          className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
                             selected
                               ? "border-deep-red bg-deep-red text-white"
                               : "border-border"
@@ -1277,7 +1433,7 @@ function CheckoutPageInner() {
                           {option.label}
                         </span>
                       </span>
-                      <span className="mt-1.5 block pr-14 pl-7 text-xs text-muted">
+                      <span className="mt-1.5 block pr-12 pl-7 text-xs text-muted">
                         {option.desc}
                       </span>
                     </button>
@@ -1288,7 +1444,7 @@ function CheckoutPageInner() {
               <p className="mt-6 text-xs font-semibold tracking-wide text-muted">
                 일반결제
               </p>
-              <div className="mt-2 grid gap-2">
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {normalPay.map((option) => {
                   const selected = form.paymentMethod === option.id;
                   const Icon = paymentIcon(option.id);
@@ -1312,7 +1468,7 @@ function CheckoutPageInner() {
                       )}
                       <span className="flex items-center gap-2">
                         <span
-                          className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
                             selected
                               ? "border-deep-red bg-deep-red text-white"
                               : "border-border"
@@ -1320,12 +1476,12 @@ function CheckoutPageInner() {
                         >
                           {selected && <Check className="h-3 w-3" />}
                         </span>
-                        <Icon className="h-4 w-4 text-foreground" />
+                        <Icon className="h-4 w-4 shrink-0 text-foreground" />
                         <span className="text-sm font-semibold text-foreground">
                           {option.label}
                         </span>
                       </span>
-                      <span className="mt-1.5 block pr-14 pl-7 text-xs text-muted">
+                      <span className="mt-1.5 block pr-12 pl-7 text-xs text-muted">
                         {option.desc}
                       </span>
                     </button>
@@ -1338,7 +1494,9 @@ function CheckoutPageInner() {
                   className="mt-4 rounded-xl border border-deep-red/20 bg-deep-red/5 p-4"
                   data-field="depositorName"
                 >
-                  <p className="text-sm font-semibold text-deep-red">입금 계좌 안내</p>
+                  <p className="text-sm font-semibold text-deep-red">
+                    나중에 결제 · 무통장입금
+                  </p>
                   <p className="mt-2 text-sm text-foreground">
                     {BANK_ACCOUNT.bank} {BANK_ACCOUNT.account}
                     <br />
@@ -1378,7 +1536,10 @@ function CheckoutPageInner() {
               )}
 
               {form.paymentMethod === "card" && (
-                <div className="mt-4 rounded-xl border border-border bg-warm-beige/50 p-4" data-field="cardInstallment">
+                <div
+                  className="mt-4 rounded-xl border border-border bg-warm-beige/50 p-4"
+                  data-field="cardInstallment"
+                >
                   <label className="block text-sm font-medium text-foreground">
                     할부 선택 <span className="text-deep-red">*</span>
                     <select
@@ -1418,20 +1579,33 @@ function CheckoutPageInner() {
                     </p>
                   )}
                   <p className="mt-2 text-xs text-muted">
-                    일반결제 카드창이 열립니다. 카드 정보는 PG 창에서 입력됩니다.
+                    일반결제 신용/체크카드 창이 열립니다. 카드 정보는 PG 창에서
+                    입력됩니다.
                   </p>
                 </div>
               )}
 
               {form.paymentMethod === "naverpay" && (
                 <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-                  네이버페이 카드 간편결제 창으로 이동합니다. 포인트 사용은 결제창에서
-                  적용할 수 있습니다.
+                  등록 카드로 Npay 비밀번호 결제합니다. 등록 가능 카드사:{" "}
+                  {NPAY_CARD_COMPANIES}.
                 </p>
               )}
               {form.paymentMethod === "account" && (
                 <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-                  계좌 간편결제(퀵계좌이체) 창이 열립니다. {CASH_RECEIPT_HINT}
+                  등록 계좌에서 바로 출금됩니다. {CASH_RECEIPT_HINT}
+                </p>
+              )}
+              {form.paymentMethod === "samsungpay" && (
+                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
+                  일반결제 삼성페이 자체창으로 이동합니다. 갤럭시·삼성페이 앱 환경에서
+                  이용하세요.
+                </p>
+              )}
+              {form.paymentMethod === "applepay" && (
+                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
+                  일반결제 애플페이입니다. Safari·iOS·Apple 기기에 등록된 국내 카드로
+                  결제할 수 있습니다. 미지원 환경에서는 결제창에서 오류가 날 수 있습니다.
                 </p>
               )}
               {form.paymentMethod === "phone" && (
@@ -1442,8 +1616,8 @@ function CheckoutPageInner() {
               )}
               {form.paymentMethod === "npay_money" && (
                 <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
-                  네이버페이 머니는 Npay 가맹 전용 수단이라 현재는 시뮬레이션으로
-                  주문이 완료됩니다. {CASH_RECEIPT_HINT}
+                  Npay 머니 충전결제는 Npay 가맹 전용이라 현재는 시뮬레이션으로 주문이
+                  완료됩니다. {CASH_RECEIPT_HINT}
                 </p>
               )}
             </section>
@@ -1647,10 +1821,16 @@ function CheckoutPageInner() {
                 <dt className="text-muted">상품 금액</dt>
                 <dd>{formatPrice(subtotal)}</dd>
               </div>
-              {discountAmount > 0 && (
+              {couponDiscount > 0 && (
                 <div className="flex justify-between text-forest-green">
                   <dt>쿠폰 할인</dt>
-                  <dd>-{formatPrice(discountAmount)}</dd>
+                  <dd>-{formatPrice(couponDiscount)}</dd>
+                </div>
+              )}
+              {pointsDiscount > 0 && (
+                <div className="flex justify-between text-forest-green">
+                  <dt>Npay 포인트</dt>
+                  <dd>-{formatPrice(pointsDiscount)}</dd>
                 </div>
               )}
               <div className="flex justify-between">

@@ -52,13 +52,14 @@ export type PaymentMethod =
   | "naverpay"
   | "account"
   | "npay_money"
+  | "samsungpay"
   | "card"
+  | "applepay"
   | "phone"
   | "bank"
   /** @deprecated 과거 주문 호환 */
   | "kakaopay"
-  | "tosspay"
-  | "samsungpay";
+  | "tosspay";
 
 export type {
   OrderStatus,

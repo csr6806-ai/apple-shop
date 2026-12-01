@@ -41,13 +41,16 @@ const ORDER_STATUSES: OrderStatus[] = [
 ];
 
 const paymentLabels: Record<string, string> = {
-  bank: "무통장입금",
-  card: "신용/체크카드",
-  kakaopay: "카카오페이",
-  naverpay: "네이버페이",
-  tosspay: "토스페이",
+  naverpay: "카드 간편결제",
+  account: "계좌 간편결제",
+  npay_money: "Npay 머니",
   samsungpay: "삼성페이",
-  phone: "휴대폰 결제",
+  card: "신용/체크카드",
+  applepay: "애플페이",
+  phone: "휴대폰",
+  bank: "무통장입금",
+  kakaopay: "카카오페이",
+  tosspay: "토스페이",
 };
 
 type AdminTab = "orders" | "members" | "reviews" | "faqs";

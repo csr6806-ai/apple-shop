@@ -4,12 +4,13 @@ export type PaymentMethodDb =
   | "naverpay"
   | "account"
   | "npay_money"
+  | "samsungpay"
   | "card"
+  | "applepay"
   | "phone"
   | "bank"
   | "kakaopay"
-  | "tosspay"
-  | "samsungpay";
+  | "tosspay";
 
 export interface OrderItemJson {
   productId: string;

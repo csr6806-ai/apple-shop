@@ -1,7 +1,14 @@
 import type { PaymentMethod } from "@/types";
 
-/** 토스페이먼츠로 실결제하는 수단 (네이버쇼핑 대응) */
-export const TOSS_METHODS = ["card", "naverpay", "account", "phone"] as const;
+/** 토스페이먼츠 실결제 수단 (네이버쇼핑 대응) */
+export const TOSS_METHODS = [
+  "naverpay",
+  "account",
+  "samsungpay",
+  "card",
+  "applepay",
+  "phone",
+] as const;
 export type TossCheckoutMethod = (typeof TOSS_METHODS)[number];
 
 export function isTossPaymentMethod(
@@ -50,6 +57,7 @@ export function buildTossRequestPaymentOptions(input: {
     };
   }
 
+  // 네이버쇼핑 간편결제 · 일반결제 간편수단 → CARD + DIRECT easyPay
   if (input.method === "naverpay") {
     return {
       ...base,
@@ -57,6 +65,28 @@ export function buildTossRequestPaymentOptions(input: {
       card: {
         flowMode: "DIRECT" as const,
         easyPay: "네이버페이",
+      },
+    };
+  }
+
+  if (input.method === "samsungpay") {
+    return {
+      ...base,
+      method: "CARD" as const,
+      card: {
+        flowMode: "DIRECT" as const,
+        easyPay: "삼성페이",
+      },
+    };
+  }
+
+  if (input.method === "applepay") {
+    return {
+      ...base,
+      method: "CARD" as const,
+      card: {
+        flowMode: "DIRECT" as const,
+        easyPay: "애플페이",
       },
     };
   }
