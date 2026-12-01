@@ -95,7 +95,8 @@ create index if not exists inquiries_status_idx on public.inquiries (status);
 
 -- 4) 테이블 권한 (anon/authenticated) — RLS와 별도로 필수
 grant usage on schema public to anon, authenticated;
-grant select, insert, update on public.profiles to authenticated;
+grant select on public.profiles to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
 grant select, insert, update on public.orders to anon, authenticated;
 grant select, insert on public.reviews to anon, authenticated;
 grant select, insert, update, delete on public.faqs to anon, authenticated;
@@ -111,7 +112,9 @@ alter table public.faqs enable row level security;
 alter table public.inquiries enable row level security;
 
 drop policy if exists "profiles_select_own" on public.profiles;
+drop policy if exists "profiles_select_public" on public.profiles;
 drop policy if exists "profiles_upsert_own" on public.profiles;
+drop policy if exists "profiles_insert_own" on public.profiles;
 drop policy if exists "profiles_update_own" on public.profiles;
 drop policy if exists "orders_insert_public" on public.orders;
 drop policy if exists "orders_select_public" on public.orders;
@@ -127,12 +130,12 @@ drop policy if exists "inquiries_insert_public" on public.inquiries;
 drop policy if exists "inquiries_select_auth" on public.inquiries;
 drop policy if exists "profiles_select_admin_demo" on public.profiles;
 
-create policy "profiles_select_own"
+create policy "profiles_select_public"
   on public.profiles for select
-  to authenticated
-  using (auth.uid() = id);
+  to anon, authenticated
+  using (true);
 
-create policy "profiles_upsert_own"
+create policy "profiles_insert_own"
   on public.profiles for insert
   to authenticated
   with check (auth.uid() = id);
@@ -206,12 +209,6 @@ create policy "inquiries_select_auth"
   to authenticated
   using (true);
 
--- 관리자 데모: 회원 목록 조회 (운영 시 service role / 별도 정책 권장)
-create policy "profiles_select_admin_demo"
-  on public.profiles for select
-  to anon, authenticated
-  using (true);
-
 grant delete on public.reviews to anon, authenticated;
 grant select on public.profiles to anon, authenticated;
 
@@ -256,6 +253,7 @@ begin
   )
   on conflict (id) do update set
     email = excluded.email,
+    login_id = coalesce(nullif(excluded.login_id, ''), public.profiles.login_id),
     name = coalesce(nullif(excluded.name, ''), public.profiles.name),
     phone = coalesce(nullif(excluded.phone, ''), public.profiles.phone),
     provider = excluded.provider,

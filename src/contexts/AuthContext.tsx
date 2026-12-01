@@ -218,9 +218,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, message: msg };
       }
 
-      if (data.user) {
+      // 프로필은 auth 트리거(handle_new_user)가 생성합니다.
+      // 세션이 있는 경우에만 보강 upsert (이메일 확인 대기 등 anon 상태면 스킵)
+      const sessionUser = data.session?.user ?? data.user;
+      if (data.session && sessionUser) {
         const { error: profileError } = await supabase.from("profiles").upsert({
-          id: data.user.id,
+          id: sessionUser.id,
           email,
           login_id: loginId,
           name: input.name.trim(),
@@ -228,10 +231,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           provider: "email",
         });
         if (profileError) {
-          return {
-            ok: false,
-            message: profileError.message || "회원 프로필 저장에 실패했습니다.",
-          };
+          // 트리거로 이미 생성된 경우가 많으므로 권한 오류는 치명으로 보지 않음
+          const msg = profileError.message || "";
+          if (!/permission denied|row-level security/i.test(msg)) {
+            return {
+              ok: false,
+              message: msg || "회원 프로필 저장에 실패했습니다.",
+            };
+          }
         }
       }
       return { ok: true };

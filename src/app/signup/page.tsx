@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
+import AgreementModal from "@/components/legal/AgreementModal";
+import { getLegalDoc, type LegalDocId } from "@/data/legal";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatPhoneInput } from "@/lib/checkout-validation";
 
@@ -33,6 +35,7 @@ function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [legalOpen, setLegalOpen] = useState<LegalDocId | null>(null);
   const [error, setError] = useState("");
   const [fieldHints, setFieldHints] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -246,29 +249,47 @@ function SignupForm() {
             hint={fieldHints.passwordConfirm}
           />
 
-          <div className="space-y-2 rounded-lg border border-border bg-cream p-3 text-sm">
-            <label className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                checked={agreeTerms}
-                onChange={(e) => setAgreeTerms(e.target.checked)}
-                className="mt-0.5 accent-forest-green"
-              />
-              <span>
-                <span className="text-deep-red">*</span> 이용약관 동의
-              </span>
-            </label>
-            <label className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                checked={agreePrivacy}
-                onChange={(e) => setAgreePrivacy(e.target.checked)}
-                className="mt-0.5 accent-forest-green"
-              />
-              <span>
-                <span className="text-deep-red">*</span> 개인정보 처리방침 동의
-              </span>
-            </label>
+          <div className="space-y-3 rounded-lg border border-border bg-cream p-3 text-sm">
+            <div className="flex items-start justify-between gap-2">
+              <label className="flex min-w-0 flex-1 items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={agreeTerms}
+                  onChange={(e) => setAgreeTerms(e.target.checked)}
+                  className="mt-0.5 accent-forest-green"
+                />
+                <span>
+                  <span className="text-deep-red">*</span> 이용약관 동의
+                </span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setLegalOpen("terms")}
+                className="shrink-0 text-xs font-semibold text-deep-red underline underline-offset-2"
+              >
+                내용 보기
+              </button>
+            </div>
+            <div className="flex items-start justify-between gap-2">
+              <label className="flex min-w-0 flex-1 items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={agreePrivacy}
+                  onChange={(e) => setAgreePrivacy(e.target.checked)}
+                  className="mt-0.5 accent-forest-green"
+                />
+                <span>
+                  <span className="text-deep-red">*</span> 개인정보 처리방침 동의
+                </span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setLegalOpen("privacy")}
+                className="shrink-0 text-xs font-semibold text-deep-red underline underline-offset-2"
+              >
+                내용 보기
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -303,6 +324,19 @@ function SignupForm() {
           </Link>
         </p>
       </div>
+
+      <AgreementModal
+        open={Boolean(legalOpen)}
+        doc={legalOpen ? getLegalDoc(legalOpen) : null}
+        onClose={() => setLegalOpen(null)}
+        onAgree={
+          legalOpen === "terms"
+            ? () => setAgreeTerms(true)
+            : legalOpen === "privacy"
+              ? () => setAgreePrivacy(true)
+              : undefined
+        }
+      />
     </div>
   );
 }

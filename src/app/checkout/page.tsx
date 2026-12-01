@@ -26,6 +26,8 @@ import {
   Wallet,
 } from "lucide-react";
 import DaumPostcodeModal from "@/components/checkout/DaumPostcodeModal";
+import AgreementModal from "@/components/legal/AgreementModal";
+import { getLegalDoc, type LegalDocId } from "@/data/legal";
 import {
   FREE_SHIPPING_THRESHOLD,
   formatPrice,
@@ -153,6 +155,7 @@ function CheckoutPageInner() {
   const [agreePrivacy, setAgreePrivacy] = useState(false);
   const [agreePurchase, setAgreePurchase] = useState(false);
   const [agreeAll, setAgreeAll] = useState(false);
+  const [legalOpen, setLegalOpen] = useState<LegalDocId | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [touched, setTouched] = useState<Partial<Record<string, boolean>>>({});
@@ -1444,53 +1447,74 @@ function CheckoutPageInner() {
                 전체 동의
               </label>
 
-              <label
-                className="mt-3 flex items-start gap-2 text-sm text-foreground"
+              <div
+                className="mt-3 flex items-start justify-between gap-2 text-sm text-foreground"
                 data-field="agreePrivacy"
               >
-                <input
-                  type="checkbox"
-                  checked={agreePrivacy}
-                  onChange={(e) => {
-                    setAgreePrivacy(e.target.checked);
-                    setAgreeAll(e.target.checked && agreePurchase);
-                    setErrors((prev) => ({ ...prev, agreePrivacy: undefined }));
-                  }}
-                  className="mt-0.5 accent-forest-green"
-                />
-                <span>
-                  <span className="text-deep-red">[필수]</span> 개인정보 수집 및
-                  이용 동의
-                </span>
-              </label>
+                <label className="flex min-w-0 flex-1 items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={agreePrivacy}
+                    onChange={(e) => {
+                      setAgreePrivacy(e.target.checked);
+                      setAgreeAll(e.target.checked && agreePurchase);
+                      setErrors((prev) => ({
+                        ...prev,
+                        agreePrivacy: undefined,
+                      }));
+                    }}
+                    className="mt-0.5 accent-forest-green"
+                  />
+                  <span>
+                    <span className="text-deep-red">[필수]</span> 개인정보 수집
+                    및 이용 동의
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setLegalOpen("checkout-privacy")}
+                  className="shrink-0 text-xs font-semibold text-deep-red underline underline-offset-2"
+                >
+                  내용 보기
+                </button>
+              </div>
               {touched.agreePrivacy && errors.agreePrivacy && (
                 <p className="mt-1 pl-6 text-xs text-deep-red">
                   {errors.agreePrivacy}
                 </p>
               )}
 
-              <label
-                className="mt-3 flex items-start gap-2 text-sm text-foreground"
+              <div
+                className="mt-3 flex items-start justify-between gap-2 text-sm text-foreground"
                 data-field="agreePurchase"
               >
-                <input
-                  type="checkbox"
-                  checked={agreePurchase}
-                  onChange={(e) => {
-                    setAgreePurchase(e.target.checked);
-                    setAgreeAll(e.target.checked && agreePrivacy);
-                    setErrors((prev) => ({
-                      ...prev,
-                      agreePurchase: undefined,
-                    }));
-                  }}
-                  className="mt-0.5 accent-forest-green"
-                />
-                <span>
-                  <span className="text-deep-red">[필수]</span> 주문 상품, 가격,
-                  배송 정보 확인 및 결제 진행 동의
-                </span>
-              </label>
+                <label className="flex min-w-0 flex-1 items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={agreePurchase}
+                    onChange={(e) => {
+                      setAgreePurchase(e.target.checked);
+                      setAgreeAll(e.target.checked && agreePrivacy);
+                      setErrors((prev) => ({
+                        ...prev,
+                        agreePurchase: undefined,
+                      }));
+                    }}
+                    className="mt-0.5 accent-forest-green"
+                  />
+                  <span>
+                    <span className="text-deep-red">[필수]</span> 주문 상품,
+                    가격, 배송 정보 확인 및 결제 진행 동의
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setLegalOpen("checkout-purchase")}
+                  className="shrink-0 text-xs font-semibold text-deep-red underline underline-offset-2"
+                >
+                  내용 보기
+                </button>
+              </div>
               {touched.agreePurchase && errors.agreePurchase && (
                 <p className="mt-1 pl-6 text-xs text-deep-red">
                   {errors.agreePurchase}
@@ -1696,6 +1720,30 @@ function CheckoutPageInner() {
         open={addressModalOpen}
         onClose={handleCloseAddressModal}
         onComplete={handleAddressComplete}
+      />
+
+      <AgreementModal
+        open={Boolean(legalOpen)}
+        doc={legalOpen ? getLegalDoc(legalOpen) : null}
+        onClose={() => setLegalOpen(null)}
+        onAgree={
+          legalOpen === "checkout-privacy"
+            ? () => {
+                setAgreePrivacy(true);
+                setAgreeAll(agreePurchase);
+                setErrors((prev) => ({ ...prev, agreePrivacy: undefined }));
+              }
+            : legalOpen === "checkout-purchase"
+              ? () => {
+                  setAgreePurchase(true);
+                  setAgreeAll(agreePrivacy);
+                  setErrors((prev) => ({
+                    ...prev,
+                    agreePurchase: undefined,
+                  }));
+                }
+              : undefined
+        }
       />
     </div>
   );
