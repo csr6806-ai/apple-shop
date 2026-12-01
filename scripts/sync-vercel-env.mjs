@@ -23,6 +23,8 @@ const KEYS = [
   "NEXT_PUBLIC_SITE_URL",
   "KAKAO_PAY_SECRET_KEY",
   "KAKAO_PAY_CID",
+  "NEXT_PUBLIC_TOSS_CLIENT_KEY",
+  "TOSS_SECRET_KEY",
 ];
 
 function parseEnv(content) {

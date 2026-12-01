@@ -6,52 +6,65 @@ export interface PaymentOption {
   desc: string;
   badge?: string;
   group: "간편결제" | "일반결제";
+  mode: "real" | "sim" | "deposit";
 }
 
 export const paymentOptions: PaymentOption[] = [
   {
     id: "kakaopay",
     label: "카카오페이",
-    desc: "카카오페이 공식 API로 실결제 (ready → 승인)",
+    desc: "카카오페이 공식 API 실결제 (ready → 승인)",
     badge: "실결제",
     group: "간편결제",
+    mode: "real",
   },
   {
     id: "naverpay",
     label: "네이버페이",
-    desc: "네이버페이 포인트/머니로 간편 결제",
+    desc: "토스페이먼츠 경유 네이버페이 실결제",
+    badge: "실결제",
     group: "간편결제",
+    mode: "real",
   },
   {
     id: "tosspay",
     label: "토스페이",
-    desc: "토스 앱으로 빠르고 안전하게 결제",
-    badge: "추천",
+    desc: "토스페이먼츠 토스페이 실결제",
+    badge: "실결제",
     group: "간편결제",
+    mode: "real",
   },
   {
     id: "samsungpay",
     label: "삼성페이",
-    desc: "갤럭시 기기에서 지문/PIN으로 결제",
+    desc: "데모용 시뮬레이션 주문 (실 PG 미연동)",
+    badge: "시뮬레이션",
     group: "간편결제",
+    mode: "sim",
   },
   {
     id: "card",
     label: "신용/체크카드",
-    desc: "국내 모든 카드사 · 할부 가능",
+    desc: "토스페이먼츠 카드 결제창 · 할부 가능",
+    badge: "실결제",
     group: "일반결제",
+    mode: "real",
   },
   {
     id: "bank",
     label: "무통장입금",
     desc: "입금 확인 후 발송 (농협 123-4567-8910-12)",
+    badge: "입금대기",
     group: "일반결제",
+    mode: "deposit",
   },
   {
     id: "phone",
     label: "휴대폰 결제",
-    desc: "통신사 청구서에 합산 결제",
+    desc: "토스페이먼츠 휴대폰 결제창",
+    badge: "실결제",
     group: "일반결제",
+    mode: "real",
   },
 ];
 
@@ -81,3 +94,39 @@ export const BANK_ACCOUNT = {
   account: "123-4567-8910-12",
   holder: "부부워커사과(김동현)",
 };
+
+export function paymentSubmitLabel(
+  method: PaymentMethod,
+  opts?: { gift?: boolean; totalLabel?: string },
+): string {
+  const gift = opts?.gift;
+  const amount = opts?.totalLabel;
+  if (method === "kakaopay") {
+    return gift ? "카카오페이로 선물 결제" : "카카오페이로 결제";
+  }
+  if (method === "tosspay") {
+    return gift ? "토스페이로 선물 결제" : "토스페이로 결제";
+  }
+  if (method === "naverpay") {
+    return gift ? "네이버페이로 선물 결제" : "네이버페이로 결제";
+  }
+  if (method === "card") {
+    return gift
+      ? amount
+        ? `카드로 선물 결제 · ${amount}`
+        : "카드로 선물 결제"
+      : amount
+        ? `${amount} 카드 결제`
+        : "카드 결제하기";
+  }
+  if (method === "phone") {
+    return gift ? "휴대폰으로 선물 결제" : "휴대폰으로 결제";
+  }
+  if (method === "bank") {
+    return gift ? "선물 주문 접수 (입금대기)" : "주문 접수 (입금대기)";
+  }
+  if (method === "samsungpay") {
+    return gift ? "삼성페이 시뮬레이션 주문" : "삼성페이 시뮬레이션 결제";
+  }
+  return gift ? "선물 결제하기" : amount ? `${amount} 결제하기` : "결제하기";
+}

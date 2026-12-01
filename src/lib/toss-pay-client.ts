@@ -1,0 +1,77 @@
+import type { PaymentMethod } from "@/types";
+
+export const TOSS_METHODS = ["card", "tosspay", "naverpay", "phone"] as const;
+export type TossCheckoutMethod = (typeof TOSS_METHODS)[number];
+
+export function isTossPaymentMethod(
+  method: PaymentMethod,
+): method is TossCheckoutMethod {
+  return (TOSS_METHODS as readonly string[]).includes(method);
+}
+
+/** Toss legacy payment-window request payload (redirect) */
+export function buildTossRequestPaymentOptions(input: {
+  method: TossCheckoutMethod;
+  amount: number;
+  orderId: string;
+  orderName: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerMobilePhone?: string;
+  cardInstallment?: string;
+  successUrl: string;
+  failUrl: string;
+}) {
+  const phone = input.customerMobilePhone?.replace(/\D/g, "") || undefined;
+  const base = {
+    amount: { currency: "KRW" as const, value: input.amount },
+    orderId: input.orderId,
+    orderName: input.orderName.slice(0, 100),
+    successUrl: input.successUrl,
+    failUrl: input.failUrl,
+    customerName: input.customerName,
+    customerEmail: input.customerEmail,
+    customerMobilePhone:
+      phone && phone.length >= 8 && phone.length <= 15 ? phone : undefined,
+  };
+
+  if (input.method === "phone") {
+    return {
+      ...base,
+      method: "MOBILE_PHONE" as const,
+    };
+  }
+
+  if (input.method === "tosspay") {
+    return {
+      ...base,
+      method: "CARD" as const,
+      card: {
+        flowMode: "DIRECT" as const,
+        easyPay: "토스페이",
+      },
+    };
+  }
+
+  if (input.method === "naverpay") {
+    return {
+      ...base,
+      method: "CARD" as const,
+      card: {
+        flowMode: "DIRECT" as const,
+        easyPay: "네이버페이",
+      },
+    };
+  }
+
+  const months = Number(input.cardInstallment || "0");
+  const plan = Number.isFinite(months) ? months : 0;
+  return {
+    ...base,
+    method: "CARD" as const,
+    card: {
+      flowMode: "DEFAULT" as const,
+      cardInstallmentPlan: plan > 0 ? plan : 0,
+    },
+  };
+}

@@ -14,6 +14,7 @@ import {
   type HTMLAttributes,
   type RefObject,
 } from "react";
+import { loadTossPayments } from "@tosspayments/tosspayments-sdk";
 import {
   Check,
   CreditCard,
@@ -21,6 +22,7 @@ import {
   MapPin,
   Search,
   Smartphone,
+  Truck,
   Wallet,
 } from "lucide-react";
 import DaumPostcodeModal from "@/components/checkout/DaumPostcodeModal";
@@ -33,6 +35,7 @@ import {
   BANK_ACCOUNT,
   CARD_INSTALLMENTS,
   paymentOptions,
+  paymentSubmitLabel,
 } from "@/data/payments";
 import {
   calcCouponDiscount,
@@ -45,6 +48,10 @@ import {
   validateCheckout,
   type CheckoutErrors,
 } from "@/lib/checkout-validation";
+import {
+  buildTossRequestPaymentOptions,
+  isTossPaymentMethod,
+} from "@/lib/toss-pay-client";
 import { useAuth } from "@/contexts/AuthContext";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useCartStore } from "@/store/cartStore";
@@ -58,6 +65,14 @@ const deliveryOptions = [
   "직접 입력",
 ];
 
+const CHECKOUT_DRAFT_KEY = "apple-shop-checkout-draft-v1";
+const CHECKOUT_STEPS = [
+  { id: "orderer", label: "주문자" },
+  { id: "shipping", label: "배송지" },
+  { id: "payment", label: "결제" },
+  { id: "confirm", label: "확인" },
+] as const;
+
 const initialForm: CheckoutFormData = {
   ordererName: "",
   ordererPhone: "",
@@ -69,6 +84,36 @@ const initialForm: CheckoutFormData = {
   deliveryRequest: deliveryOptions[0],
   paymentMethod: "kakaopay",
 };
+
+type RecentAddress = {
+  key: string;
+  recipientName: string;
+  recipientPhone: string;
+  zipCode: string;
+  address: string;
+  addressDetail: string;
+};
+
+function estimateArrivalLabel(from = new Date()) {
+  const d = new Date(from);
+  let added = 0;
+  while (added < 3) {
+    d.setDate(d.getDate() + 1);
+    const day = d.getDay();
+    if (day !== 0 && day !== 6) added += 1;
+  }
+  return d.toLocaleDateString("ko-KR", {
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+  });
+}
+
+function badgeClass(mode: "real" | "sim" | "deposit") {
+  if (mode === "real") return "bg-forest-green text-white";
+  if (mode === "sim") return "bg-amber-700 text-white";
+  return "bg-deep-red/80 text-white";
+}
 
 function paymentIcon(method: PaymentMethod) {
   if (method === "card") return CreditCard;
@@ -114,6 +159,9 @@ function CheckoutPageInner() {
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [couponMessage, setCouponMessage] = useState("");
+  const [recentAddresses, setRecentAddresses] = useState<RecentAddress[]>([]);
+  const [draftNotice, setDraftNotice] = useState("");
+  const sessionDraftApplied = useRef(false);
 
   useEffect(() => {
     setHydrated(true);
@@ -125,6 +173,53 @@ function CheckoutPageInner() {
       setSameAsOrderer(false);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!hydrated || sessionDraftApplied.current) return;
+    sessionDraftApplied.current = true;
+    try {
+      const raw = sessionStorage.getItem(CHECKOUT_DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as {
+        form?: Partial<CheckoutFormData>;
+        customRequest?: string;
+        giftMode?: boolean;
+        giftMessage?: string;
+        couponInput?: string;
+        cardInstallment?: string;
+        depositorName?: string;
+        addressFromSearch?: boolean;
+      };
+      if (draft.form) {
+        setForm((prev) => ({
+          ...prev,
+          ...draft.form,
+          paymentMethod: (draft.form?.paymentMethod ||
+            prev.paymentMethod) as PaymentMethod,
+        }));
+      }
+      if (typeof draft.customRequest === "string") {
+        setCustomRequest(draft.customRequest);
+      }
+      if (typeof draft.giftMode === "boolean") setGiftMode(draft.giftMode);
+      if (typeof draft.giftMessage === "string") {
+        setGiftMessage(draft.giftMessage);
+      }
+      if (typeof draft.couponInput === "string") {
+        setCouponInput(draft.couponInput);
+      }
+      if (typeof draft.cardInstallment === "string") {
+        setCardInstallment(draft.cardInstallment);
+      }
+      if (typeof draft.depositorName === "string") {
+        setDepositorName(draft.depositorName);
+      }
+      if (draft.addressFromSearch) setAddressFromSearch(true);
+      setDraftNotice("이전에 작성하던 주문서를 불러왔습니다.");
+    } catch {
+      /* ignore */
+    }
+  }, [hydrated]);
 
   useEffect(() => {
     if (!hydrated || draftApplied.current) return;
@@ -158,6 +253,77 @@ function CheckoutPageInner() {
     setSameAsOrderer(false);
     setAddressDraft(null);
   }, [hydrated, setAddressDraft]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => {
+      const payload = {
+        form,
+        customRequest,
+        giftMode,
+        giftMessage,
+        couponInput,
+        cardInstallment,
+        depositorName,
+        addressFromSearch,
+      };
+      try {
+        sessionStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify(payload));
+      } catch {
+        /* ignore quota */
+      }
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [
+    hydrated,
+    form,
+    customRequest,
+    giftMode,
+    giftMessage,
+    couponInput,
+    cardInstallment,
+    depositorName,
+    addressFromSearch,
+  ]);
+
+  useEffect(() => {
+    if (!hydrated || !isLoggedIn || !profile?.id || !isSupabaseConfigured()) {
+      setRecentAddresses([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data } = await getSupabase()
+        .from("orders")
+        .select(
+          "recipient_name, recipient_phone, zip_code, address, address_detail, created_at",
+        )
+        .eq("user_id", profile.id)
+        .order("created_at", { ascending: false })
+        .limit(8);
+      if (cancelled || !data) return;
+      const seen = new Set<string>();
+      const chips: RecentAddress[] = [];
+      for (const row of data) {
+        const key = `${row.zip_code}|${row.address}|${row.address_detail || ""}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        chips.push({
+          key,
+          recipientName: row.recipient_name,
+          recipientPhone: row.recipient_phone,
+          zipCode: row.zip_code,
+          address: row.address,
+          addressDetail: row.address_detail || "",
+        });
+        if (chips.length >= 3) break;
+      }
+      setRecentAddresses(chips);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, isLoggedIn, profile?.id]);
 
   useEffect(() => {
     if (!profile) return;
@@ -206,6 +372,61 @@ function CheckoutPageInner() {
   const shippingFee = couponResult.shippingAfter;
   const discountAmount = couponResult.discount;
   const total = Math.max(0, subtotal - discountAmount + shippingFee);
+  const freeShipRemaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+  const freeShipProgress = Math.min(
+    100,
+    (subtotal / FREE_SHIPPING_THRESHOLD) * 100,
+  );
+  const arrivalLabel = useMemo(() => estimateArrivalLabel(), []);
+  const itemCountLabel = useMemo(
+    () => items.reduce((sum, item) => sum + item.quantity, 0),
+    [items],
+  );
+  const checkoutStepIndex = useMemo(() => {
+    if (!agreePrivacy || !agreePurchase) return 2;
+    if (!form.paymentMethod) return 2;
+    if (!form.zipCode || !form.address) return 1;
+    if (!form.ordererName || !form.ordererPhone) return 0;
+    return 3;
+  }, [
+    agreePrivacy,
+    agreePurchase,
+    form.paymentMethod,
+    form.zipCode,
+    form.address,
+    form.ordererName,
+    form.ordererPhone,
+  ]);
+
+  const applyRecentAddress = (addr: RecentAddress) => {
+    setSameAsOrderer(false);
+    setForm((prev) => ({
+      ...prev,
+      recipientName: addr.recipientName || prev.recipientName,
+      recipientPhone: addr.recipientPhone || prev.recipientPhone,
+      zipCode: addr.zipCode,
+      address: addr.address,
+      addressDetail: addr.addressDetail,
+    }));
+    setAddressFromSearch(true);
+    setErrors((prev) => ({
+      ...prev,
+      recipientName: undefined,
+      recipientPhone: undefined,
+      zipCode: undefined,
+      address: undefined,
+      addressDetail: undefined,
+    }));
+    setTimeout(() => detailRef.current?.focus(), 80);
+  };
+
+  const clearCheckoutDraft = () => {
+    try {
+      sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const applyCoupon = () => {
     const found = findCoupon(couponInput);
@@ -372,6 +593,22 @@ function CheckoutPageInner() {
         ? items[0].product.name
         : `${items[0].product.name} 외 ${items.length - 1}건`;
 
+    const orderInfoBase: OrderCompleteInfo = {
+      orderNumber,
+      paymentMethod: form.paymentMethod,
+      totalAmount: total,
+      itemCount,
+      depositorName:
+        form.paymentMethod === "bank" ? depositorName.trim() : undefined,
+      cardInstallment:
+        form.paymentMethod === "card" ? cardInstallment : undefined,
+      couponCode: appliedCoupon?.code,
+      discountAmount: discountAmount || undefined,
+      isGift: giftMode || undefined,
+      giftMessage: giftMode ? trimmedGift : undefined,
+      recipientName: form.recipientName.trim(),
+    };
+
     // 카카오페이: 실제 ready → 카카오 결제창 → approve
     if (form.paymentMethod === "kakaopay") {
       try {
@@ -412,6 +649,7 @@ function CheckoutPageInner() {
           setSubmitting(false);
           return;
         }
+        clearCheckoutDraft();
         window.location.href = data.redirectUrl;
         return;
       } catch {
@@ -421,6 +659,107 @@ function CheckoutPageInner() {
       }
     }
 
+    // 토스페이먼츠 실결제: 카드 / 토스페이 / 네이버페이 / 휴대폰
+    if (isTossPaymentMethod(form.paymentMethod)) {
+      try {
+        const res = await fetch("/api/payments/toss/prepare", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderNumber,
+            userId: profile?.id || null,
+            ordererName: form.ordererName.trim(),
+            ordererPhone: form.ordererPhone.trim(),
+            recipientName: form.recipientName.trim(),
+            recipientPhone: form.recipientPhone.trim(),
+            zipCode: form.zipCode.trim(),
+            address: form.address.trim(),
+            addressDetail: form.addressDetail.trim() || null,
+            deliveryMemo: memoJoined || null,
+            items: orderItems,
+            totalAmount: total,
+            itemName,
+            paymentMethod: form.paymentMethod,
+            customerEmail: profile?.email || undefined,
+            isGift: giftMode || undefined,
+            giftMessage: giftMode ? trimmedGift : undefined,
+            couponCode: appliedCoupon?.code,
+            discountAmount: discountAmount || undefined,
+            cardInstallment:
+              form.paymentMethod === "card" ? cardInstallment : undefined,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          message?: string;
+          clientKey?: string;
+          customerKey?: string;
+          orderId?: string;
+          orderName?: string;
+          amount?: number;
+          paymentMethod?: string;
+          cardInstallment?: string;
+          customerName?: string;
+          customerEmail?: string;
+          customerMobilePhone?: string;
+          successUrl?: string;
+          failUrl?: string;
+        };
+        if (
+          !res.ok ||
+          !data.ok ||
+          !data.clientKey ||
+          !data.customerKey ||
+          !data.orderId ||
+          !data.successUrl ||
+          !data.failUrl
+        ) {
+          setSubmitError(
+            data.message ||
+              "토스 결제 준비에 실패했습니다. NEXT_PUBLIC_TOSS_CLIENT_KEY / TOSS_SECRET_KEY를 확인해 주세요.",
+          );
+          setSubmitting(false);
+          return;
+        }
+
+        sessionStorage.setItem(
+          "apple-shop-last-order",
+          JSON.stringify(orderInfoBase),
+        );
+        clearCheckoutDraft();
+
+        const tossPayments = await loadTossPayments(data.clientKey);
+        const payment = tossPayments.payment({
+          customerKey: data.customerKey,
+        });
+        const request = buildTossRequestPaymentOptions({
+          method: form.paymentMethod,
+          amount: data.amount || total,
+          orderId: data.orderId,
+          orderName: data.orderName || itemName,
+          customerName: data.customerName,
+          customerEmail: data.customerEmail,
+          customerMobilePhone: data.customerMobilePhone,
+          cardInstallment: data.cardInstallment,
+          successUrl: data.successUrl,
+          failUrl: data.failUrl,
+        });
+        await payment.requestPayment(request as never);
+        return;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "토스 결제창을 열지 못했습니다.";
+        if (!/취소|cancel|USER_CANCEL/i.test(msg)) {
+          setSubmitError(msg);
+        }
+        setSubmitting(false);
+        return;
+      }
+    }
+
+    // 무통장입금 · 삼성페이(시뮬레이션만)
     const { error } = await getSupabase().from("orders").insert([
       {
         order_number: orderNumber,
@@ -451,23 +790,11 @@ function CheckoutPageInner() {
       return;
     }
 
-    const orderInfo: OrderCompleteInfo = {
-      orderNumber,
-      paymentMethod: form.paymentMethod,
-      totalAmount: total,
-      itemCount,
-      depositorName:
-        form.paymentMethod === "bank" ? depositorName.trim() : undefined,
-      cardInstallment:
-        form.paymentMethod === "card" ? cardInstallment : undefined,
-      couponCode: appliedCoupon?.code,
-      discountAmount: discountAmount || undefined,
-      isGift: giftMode || undefined,
-      giftMessage: giftMode ? trimmedGift : undefined,
-      recipientName: form.recipientName.trim(),
-    };
-
-    sessionStorage.setItem("apple-shop-last-order", JSON.stringify(orderInfo));
+    sessionStorage.setItem(
+      "apple-shop-last-order",
+      JSON.stringify(orderInfoBase),
+    );
+    clearCheckoutDraft();
     finishCheckout();
     router.push("/order-complete");
   };
@@ -514,6 +841,58 @@ function CheckoutPageInner() {
             ? ` (선택 ${items.length}개 상품 · 나머지는 장바구니에 유지)`
             : ""}
         </p>
+
+        <ol className="mt-5 grid grid-cols-4 gap-2">
+          {CHECKOUT_STEPS.map((step, index) => {
+            const done = index < checkoutStepIndex;
+            const current = index === checkoutStepIndex;
+            return (
+              <li
+                key={step.id}
+                className={`rounded-lg border px-2 py-2 text-center sm:px-3 ${
+                  current
+                    ? "border-deep-red bg-deep-red/5"
+                    : done
+                      ? "border-forest-green/40 bg-forest-green/5"
+                      : "border-border bg-white"
+                }`}
+              >
+                <span
+                  className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
+                    current || done
+                      ? "bg-deep-red text-white"
+                      : "bg-cream text-muted"
+                  }`}
+                >
+                  {done ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                </span>
+                <span
+                  className={`mt-1 block text-[11px] font-semibold sm:text-xs ${
+                    current ? "text-deep-red" : "text-muted"
+                  }`}
+                >
+                  {step.label}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+
+        {draftNotice && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-forest-green/30 bg-white px-4 py-3 text-sm">
+            <p className="text-foreground">{draftNotice}</p>
+            <button
+              type="button"
+              onClick={() => {
+                clearCheckoutDraft();
+                setDraftNotice("");
+              }}
+              className="text-xs font-semibold text-muted underline"
+            >
+              알림 닫기
+            </button>
+          </div>
+        )}
 
         <div className="mt-4 rounded-xl border border-border bg-white px-4 py-3 text-sm">
           {isLoggedIn ? (
@@ -631,6 +1010,31 @@ function CheckoutPageInner() {
                   선물 받는 분의 주소·연락처를 정확히 입력해 주세요. 주문자와
                   다른 주소로 배송됩니다.
                 </p>
+              )}
+
+              {recentAddresses.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-xs font-semibold tracking-wide text-muted">
+                    최근 배송지
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {recentAddresses.map((addr) => (
+                      <button
+                        key={addr.key}
+                        type="button"
+                        onClick={() => applyRecentAddress(addr)}
+                        className="max-w-full rounded-full border border-border bg-cream px-3 py-1.5 text-left text-xs text-foreground transition-colors hover:border-forest-green hover:bg-forest-green/5"
+                      >
+                        <span className="font-semibold">{addr.recipientName}</span>
+                        <span className="text-muted">
+                          {" · "}
+                          {addr.address}
+                          {addr.addressDetail ? ` ${addr.addressDetail}` : ""}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -840,7 +1244,9 @@ function CheckoutPageInner() {
                       }`}
                     >
                       {option.badge && (
-                        <span className="absolute right-3 top-3 rounded bg-deep-red px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        <span
+                          className={`absolute right-3 top-3 rounded px-1.5 py-0.5 text-[10px] font-bold ${badgeClass(option.mode)}`}
+                        >
                           {option.badge}
                         </span>
                       )}
@@ -858,7 +1264,7 @@ function CheckoutPageInner() {
                           {option.label}
                         </span>
                       </span>
-                      <span className="mt-1.5 block pl-7 text-xs text-muted">
+                      <span className="mt-1.5 block pr-14 pl-7 text-xs text-muted">
                         {option.desc}
                       </span>
                     </button>
@@ -878,12 +1284,19 @@ function CheckoutPageInner() {
                       key={option.id}
                       type="button"
                       onClick={() => updateField("paymentMethod", option.id)}
-                      className={`rounded-xl border px-4 py-3 text-left transition-colors ${
+                      className={`relative rounded-xl border px-4 py-3 text-left transition-colors ${
                         selected
                           ? "border-deep-red bg-deep-red/5"
                           : "border-border hover:border-muted"
                       }`}
                     >
+                      {option.badge && (
+                        <span
+                          className={`absolute right-3 top-3 rounded px-1.5 py-0.5 text-[10px] font-bold ${badgeClass(option.mode)}`}
+                        >
+                          {option.badge}
+                        </span>
+                      )}
                       <span className="flex items-center gap-2">
                         <span
                           className={`flex h-5 w-5 items-center justify-center rounded-full border ${
@@ -899,7 +1312,7 @@ function CheckoutPageInner() {
                           {option.label}
                         </span>
                       </span>
-                      <span className="mt-1.5 block pl-7 text-xs text-muted">
+                      <span className="mt-1.5 block pr-14 pl-7 text-xs text-muted">
                         {option.desc}
                       </span>
                     </button>
@@ -988,7 +1401,8 @@ function CheckoutPageInner() {
                     </p>
                   )}
                   <p className="mt-2 text-xs text-muted">
-                    * 실제 카드 정보는 PG 연동 시 입력됩니다. 현재는 결제 시뮬레이션입니다.
+                    결제하기를 누르면 토스페이먼츠 카드 결제창이 열립니다. 카드
+                    정보는 PG 창에서 안전하게 입력됩니다.
                   </p>
                 </div>
               )}
@@ -996,18 +1410,23 @@ function CheckoutPageInner() {
               {form.paymentMethod === "kakaopay" && (
                 <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
                   결제하기를 누르면 카카오페이 결제창으로 이동합니다. 결제 완료 후
-                  자동으로 주문이 확정됩니다. (Secret Key·CID 설정 필요)
+                  자동으로 주문이 확정됩니다. (KAKAO_PAY_SECRET_KEY·CID 필요)
                 </p>
               )}
               {(form.paymentMethod === "naverpay" ||
                 form.paymentMethod === "tosspay" ||
-                form.paymentMethod === "samsungpay" ||
                 form.paymentMethod === "phone") && (
-                <p className="mt-4 rounded-lg bg-warm-beige/70 px-3 py-2 text-xs text-muted">
-                  결제하기를 누르면{" "}
+                <p className="mt-4 rounded-lg bg-forest-green/10 px-3 py-2 text-xs leading-relaxed text-foreground">
+                  결제하기를 누르면 토스페이먼츠{" "}
                   {paymentOptions.find((p) => p.id === form.paymentMethod)?.label}{" "}
-                  결제 요청이 시뮬레이션으로 완료 처리됩니다. 실연동은 카카오페이를
-                  이용해 주세요.
+                  창으로 이동합니다. (NEXT_PUBLIC_TOSS_CLIENT_KEY · TOSS_SECRET_KEY
+                  필요)
+                </p>
+              )}
+              {form.paymentMethod === "samsungpay" && (
+                <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                  삼성페이는 데모용 시뮬레이션입니다. 결제하기를 누르면 실 PG 없이
+                  주문이 바로 완료 처리됩니다.
                 </p>
               )}
             </section>
@@ -1081,8 +1500,13 @@ function CheckoutPageInner() {
           </div>
 
           <aside className="h-fit border border-border bg-white p-5 sm:p-6 lg:sticky lg:top-24">
-            <h2 className="text-lg font-bold text-foreground">주문 상품</h2>
-            <ul className="mt-4 max-h-64 space-y-3 overflow-y-auto">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-bold text-foreground">주문 요약</h2>
+              <span className="text-xs text-muted">
+                상품 {items.length}종 · {itemCountLabel}개
+              </span>
+            </div>
+            <ul className="mt-4 max-h-52 space-y-3 overflow-y-auto">
               {items.map((item) => (
                 <li key={item.product.id} className="flex gap-3">
                   <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-warm-beige">
@@ -1101,10 +1525,41 @@ function CheckoutPageInner() {
                     <p className="mt-0.5 text-xs text-muted">
                       {formatPrice(item.product.price)} × {item.quantity}
                     </p>
+                    <p className="mt-0.5 text-xs font-semibold text-foreground">
+                      {formatPrice(item.product.price * item.quantity)}
+                    </p>
                   </div>
                 </li>
               ))}
             </ul>
+
+            <div className="mt-4 rounded-lg border border-border bg-cream/70 px-3 py-3">
+              <div className="flex items-start gap-2">
+                <Truck className="mt-0.5 h-4 w-4 shrink-0 text-forest-green" />
+                <div className="min-w-0 text-xs leading-relaxed text-foreground">
+                  <p className="font-semibold">예상 도착 {arrivalLabel}</p>
+                  <p className="mt-0.5 text-muted">
+                    평일 기준 영업일 2~3일 · 신선 과일 당일 수확 후 발송
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-muted">무료배송</span>
+                  <span className="font-semibold text-foreground">
+                    {freeShipRemaining === 0
+                      ? "적용됨"
+                      : `${formatPrice(freeShipRemaining)} 남음`}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white">
+                  <div
+                    className="h-full rounded-full bg-forest-green transition-all"
+                    style={{ width: `${freeShipProgress}%` }}
+                  />
+                </div>
+              </div>
+            </div>
 
             <div className="mt-5 border-t border-border pt-4">
               <p className="text-sm font-semibold text-foreground">쿠폰 코드</p>
@@ -1123,6 +1578,18 @@ function CheckoutPageInner() {
                   적용
                 </button>
               </div>
+              {appliedCoupon && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedCoupon(null);
+                    setCouponMessage("쿠폰 적용이 해제되었습니다.");
+                  }}
+                  className="mt-2 text-xs font-semibold text-muted underline"
+                >
+                  쿠폰 해제
+                </button>
+              )}
               {couponMessage && (
                 <p
                   className={`mt-2 text-xs ${
@@ -1152,6 +1619,15 @@ function CheckoutPageInner() {
                 <dt className="text-muted">배송비</dt>
                 <dd>{shippingFee === 0 ? "무료" : formatPrice(shippingFee)}</dd>
               </div>
+              <div className="flex justify-between text-xs text-muted">
+                <dt>결제 수단</dt>
+                <dd>
+                  {
+                    paymentOptions.find((p) => p.id === form.paymentMethod)
+                      ?.label
+                  }
+                </dd>
+              </div>
               <div className="flex justify-between border-t border-border pt-3 text-base">
                 <dt className="font-bold">최종 결제 금액</dt>
                 <dd className="font-bold text-deep-red">{formatPrice(total)}</dd>
@@ -1169,11 +1645,18 @@ function CheckoutPageInner() {
               className="mt-6 hidden h-12 w-full items-center justify-center rounded-lg bg-deep-red text-sm font-semibold text-white transition-colors hover:bg-deep-red-dark disabled:cursor-not-allowed disabled:opacity-60 lg:flex"
             >
               {submitting
-                ? "주문 처리 중..."
-                : `${formatPrice(total)} 결제하기`}
+                ? "결제 창 연결 중..."
+                : paymentSubmitLabel(form.paymentMethod, {
+                    gift: giftMode,
+                    totalLabel: formatPrice(total),
+                  })}
             </button>
             <p className="mt-3 hidden text-center text-xs text-muted lg:block">
-              * 실제 PG 결제 전 시뮬레이션 단계입니다.
+              {form.paymentMethod === "samsungpay"
+                ? "삼성페이는 시뮬레이션 주문입니다."
+                : form.paymentMethod === "bank"
+                  ? "입금 확인 후 발송됩니다."
+                  : "선택하신 수단으로 실제 결제창이 열립니다."}
             </p>
           </aside>
 
@@ -1181,7 +1664,9 @@ function CheckoutPageInner() {
           <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-4 pt-3 backdrop-blur-md lg:hidden safe-pb">
             <div className="mx-auto flex max-w-6xl items-center gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-muted">최종 결제 금액</p>
+                <p className="text-xs text-muted">
+                  최종 · 예상 도착 {arrivalLabel}
+                </p>
                 <p className="truncate text-lg font-bold text-deep-red">
                   {formatPrice(total)}
                 </p>
@@ -1192,16 +1677,10 @@ function CheckoutPageInner() {
                 className="flex h-12 min-w-[9.5rem] items-center justify-center rounded-lg bg-deep-red px-5 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {submitting
-                  ? form.paymentMethod === "kakaopay"
-                    ? "카카오페이 연결 중..."
-                    : "처리 중..."
-                  : form.paymentMethod === "kakaopay"
-                    ? giftMode
-                      ? "카카오페이로 선물 결제"
-                      : "카카오페이로 결제"
-                    : giftMode
-                      ? "선물 결제하기"
-                      : "결제하기"}
+                  ? "연결 중..."
+                  : paymentSubmitLabel(form.paymentMethod, {
+                      gift: giftMode,
+                    })}
               </button>
             </div>
             {submitError && (
