@@ -11,10 +11,10 @@ import {
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { formatPrice } from "@/data/products";
+import { ADMIN_SESSION_KEY } from "@/lib/admin-auth";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { OrderRow, OrderStatus } from "@/types";
 
-const ADMIN_SESSION_KEY = "apple-shop-admin-auth";
 const ORDER_STATUSES: OrderStatus[] = [
   "입금대기",
   "결제완료",
@@ -53,6 +53,7 @@ export default function AdminPage() {
     {},
   );
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
 
   useEffect(() => {
     if (sessionStorage.getItem(ADMIN_SESSION_KEY) === "1") {
@@ -114,20 +115,33 @@ export default function AdminPage() {
     };
   }, [orders]);
 
-  const handleLogin = (e: FormEvent) => {
+  const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
-    const expected = process.env.NEXT_PUBLIC_ADMIN_PASSWORD ?? "";
-    if (!expected) {
-      setLoginError(".env.local 에 NEXT_PUBLIC_ADMIN_PASSWORD 를 설정해 주세요.");
-      return;
-    }
-    if (password === expected) {
+    if (loggingIn) return;
+
+    setLoggingIn(true);
+    setLoginError("");
+
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: password.trim() }),
+      });
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+
+      if (!res.ok || !data.ok) {
+        setLoginError(data.message || "비밀번호가 올바르지 않습니다.");
+        return;
+      }
+
       sessionStorage.setItem(ADMIN_SESSION_KEY, "1");
       setAuthed(true);
-      setLoginError("");
       setPassword("");
-    } else {
-      setLoginError("비밀번호가 올바르지 않습니다.");
+    } catch {
+      setLoginError("로그인 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setLoggingIn(false);
     }
   };
 
@@ -211,10 +225,14 @@ export default function AdminPage() {
           )}
           <button
             type="submit"
-            className="mt-5 flex h-11 w-full items-center justify-center rounded-lg bg-forest-green text-sm font-semibold text-white hover:bg-forest-green-light"
+            disabled={loggingIn}
+            className="mt-5 flex h-11 w-full items-center justify-center rounded-lg bg-forest-green text-sm font-semibold text-white hover:bg-forest-green-light disabled:cursor-not-allowed disabled:opacity-60"
           >
-            입장하기
+            {loggingIn ? "확인 중..." : "입장하기"}
           </button>
+          <p className="mt-3 text-center text-xs text-muted">
+            기본 비밀번호: appleadmin123
+          </p>
         </form>
       </div>
     );
