@@ -9,6 +9,7 @@ import {
   formatPrice,
   SHIPPING_FEE,
 } from "@/data/products";
+import { getFreeShippingUpsells } from "@/lib/cart-upsell";
 import { useCartStore } from "@/store/cartStore";
 
 export default function CartDrawer() {
@@ -17,6 +18,7 @@ export default function CartDrawer() {
   const closeCart = useCartStore((s) => s.closeCart);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
+  const addItem = useCartStore((s) => s.addItem);
   const subtotal = useCartStore((s) =>
     s.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
   );
@@ -108,6 +110,42 @@ export default function CartDrawer() {
                   style={{ width: `${progress}%` }}
                 />
               </div>
+              {remaining > 0 && (
+                <div className="mt-3 space-y-2">
+                  <p className="text-xs font-semibold text-foreground">
+                    무료배송까지 이 상품 어때요?
+                  </p>
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {getFreeShippingUpsells(
+                      items.map((i) => i.product.id),
+                      remaining,
+                    ).map((product) => (
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() => addItem(product, 1)}
+                        className="min-w-[140px] shrink-0 rounded-lg border border-border bg-white p-2 text-left hover:border-forest-green"
+                      >
+                        <div className="relative h-16 w-full overflow-hidden rounded bg-warm-beige">
+                          <Image
+                            src={product.image}
+                            alt={product.name}
+                            fill
+                            className="object-cover"
+                            sizes="140px"
+                          />
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-[11px] font-medium leading-snug">
+                          {product.name}
+                        </p>
+                        <p className="mt-0.5 text-xs font-bold text-deep-red">
+                          {formatPrice(product.price)} · 담기
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <ul className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">

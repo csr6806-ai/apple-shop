@@ -545,6 +545,11 @@ export default function AdminPage() {
                           {order.address_detail}
                           <br />
                           수령인 {order.recipient_name} ({order.recipient_phone})
+                          {order.delivery_memo?.includes("선물주문") ? (
+                            <span className="ml-1 inline-flex rounded bg-forest-green/10 px-1.5 py-0.5 text-[10px] font-bold text-forest-green">
+                              선물
+                            </span>
+                          ) : null}
                           {order.delivery_memo
                             ? ` · 요청: ${order.delivery_memo}`
                             : ""}

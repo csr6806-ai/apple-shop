@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, Home, Package } from "lucide-react";
+import { CheckCircle2, Gift, Home, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BANK_ACCOUNT, paymentLabels } from "@/data/payments";
 import { formatPrice } from "@/data/products";
@@ -67,12 +67,16 @@ export default function OrderCompletePage() {
           strokeWidth={1.5}
         />
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          주문이 완료되었습니다
+          {order.isGift ? "선물 주문이 완료되었습니다" : "주문이 완료되었습니다"}
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          {isBank
-            ? "입금이 확인되면 바로 수확·포장 후 발송해 드립니다."
-            : "결제가 접수되었습니다. 신선한 사과를 정성껏 포장해 보내드리겠습니다."}
+          {order.isGift
+            ? isBank
+              ? "입금 확인 후 메시지 카드와 함께 받는 분께 보내드립니다."
+              : "메시지 카드와 함께 받는 분께 정성껏 포장해 보내드리겠습니다."
+            : isBank
+              ? "입금이 확인되면 바로 수확·포장 후 발송해 드립니다."
+              : "결제가 접수되었습니다. 신선한 사과를 정성껏 포장해 보내드리겠습니다."}
         </p>
 
         <div className="mt-8 space-y-3 rounded-xl bg-warm-beige/70 p-5 text-left text-sm">
@@ -140,6 +144,29 @@ export default function OrderCompletePage() {
             </p>
           </div>
         </div>
+
+        {order.isGift && (
+          <div className="mt-5 rounded-xl border border-forest-green/30 bg-forest-green/5 p-5 text-left">
+            <p className="flex items-center gap-2 text-sm font-bold text-forest-green">
+              <Gift className="h-4 w-4" />
+              선물 포장 안내
+            </p>
+            {order.recipientName && (
+              <p className="mt-2 text-sm text-foreground">
+                받는 분:{" "}
+                <span className="font-semibold">{order.recipientName}</span>
+              </p>
+            )}
+            {order.giftMessage && (
+              <p className="mt-2 text-sm leading-relaxed text-foreground">
+                카드 문구: “{order.giftMessage}”
+              </p>
+            )}
+            <p className="mt-2 text-xs text-muted">
+              가격표·영수증은 동봉하지 않으며, 선물 박스로 포장합니다.
+            </p>
+          </div>
+        )}
 
         {(order.couponCode || order.discountAmount) && (
           <p className="mt-4 text-sm text-forest-green">

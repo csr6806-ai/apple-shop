@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   FormEvent,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -16,6 +17,7 @@ import {
 import {
   Check,
   CreditCard,
+  Gift,
   MapPin,
   Search,
   Smartphone,
@@ -75,18 +77,24 @@ function paymentIcon(method: PaymentMethod) {
   return Wallet;
 }
 
-export default function CheckoutPage() {
+function CheckoutPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { profile, isLoggedIn } = useAuth();
   const items = useCartStore((s) => s.items);
   const clearCart = useCartStore((s) => s.clearCart);
+  const setAddressDraft = useCartStore((s) => s.setAddressDraft);
   const detailRef = useRef<HTMLInputElement>(null);
+  const draftApplied = useRef(false);
 
   const [hydrated, setHydrated] = useState(false);
   const [form, setForm] = useState<CheckoutFormData>(initialForm);
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [customRequest, setCustomRequest] = useState("");
   const [sameAsOrderer, setSameAsOrderer] = useState(false);
+  const [giftMode, setGiftMode] = useState(false);
+  const [giftMessage, setGiftMessage] = useState("");
+  const [giftMessageError, setGiftMessageError] = useState("");
   const [addressFromSearch, setAddressFromSearch] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [depositorName, setDepositorName] = useState("");
@@ -106,19 +114,65 @@ export default function CheckoutPage() {
   }, []);
 
   useEffect(() => {
+    if (searchParams.get("gift") === "1") {
+      setGiftMode(true);
+      setSameAsOrderer(false);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!hydrated || draftApplied.current) return;
+    const draft = useCartStore.getState().addressDraft;
+    if (!draft) {
+      draftApplied.current = true;
+      return;
+    }
+    draftApplied.current = true;
+    setForm((prev) => ({
+      ...prev,
+      ordererName: draft.ordererName || prev.ordererName,
+      ordererPhone: draft.ordererPhone || prev.ordererPhone,
+      recipientName: draft.recipientName || prev.recipientName,
+      recipientPhone: draft.recipientPhone || prev.recipientPhone,
+      zipCode: draft.zipCode || prev.zipCode,
+      address: draft.address || prev.address,
+      addressDetail: draft.addressDetail || prev.addressDetail,
+      deliveryRequest:
+        draft.deliveryRequest &&
+        deliveryOptions.includes(draft.deliveryRequest)
+          ? draft.deliveryRequest
+          : draft.deliveryRequest
+            ? "직접 입력"
+            : prev.deliveryRequest,
+    }));
+    if (draft.deliveryRequest && !deliveryOptions.includes(draft.deliveryRequest)) {
+      setCustomRequest(draft.deliveryRequest);
+    }
+    if (draft.zipCode && draft.address) setAddressFromSearch(true);
+    setSameAsOrderer(false);
+    setAddressDraft(null);
+  }, [hydrated, setAddressDraft]);
+
+  useEffect(() => {
     if (!profile) return;
     setForm((prev) => ({
       ...prev,
       ordererName: prev.ordererName || profile.name || "",
       ordererPhone: prev.ordererPhone || profile.phone || "",
-      recipientName: prev.recipientName || profile.name || "",
-      recipientPhone: prev.recipientPhone || profile.phone || "",
+      recipientName:
+        giftMode
+          ? prev.recipientName
+          : prev.recipientName || profile.name || "",
+      recipientPhone:
+        giftMode
+          ? prev.recipientPhone
+          : prev.recipientPhone || profile.phone || "",
     }));
     if (profile.name) setDepositorName((v) => v || profile.name);
-  }, [profile]);
+  }, [profile, giftMode]);
 
   useEffect(() => {
-    if (!sameAsOrderer) return;
+    if (!sameAsOrderer || giftMode) return;
     setForm((prev) => ({
       ...prev,
       recipientName: prev.ordererName,
@@ -129,7 +183,7 @@ export default function CheckoutPage() {
       recipientName: undefined,
       recipientPhone: undefined,
     }));
-  }, [sameAsOrderer, form.ordererName, form.ordererPhone]);
+  }, [sameAsOrderer, giftMode, form.ordererName, form.ordererPhone]);
 
   const subtotal = useMemo(
     () => items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
@@ -249,7 +303,14 @@ export default function CheckoutPage() {
       agreePurchase: true,
     });
 
-    if (Object.keys(nextErrors).length > 0) {
+    const trimmedGift = giftMessage.trim();
+    if (giftMode && !trimmedGift) {
+      setGiftMessageError("선물 카드에 남길 메시지를 입력해 주세요.");
+    } else {
+      setGiftMessageError("");
+    }
+
+    if (Object.keys(nextErrors).length > 0 || (giftMode && !trimmedGift)) {
       setTimeout(() => scrollToFirstError(nextErrors), 50);
       return;
     }
@@ -284,6 +345,10 @@ export default function CheckoutPage() {
       ? `쿠폰:${appliedCoupon.code}(-${discountAmount.toLocaleString("ko-KR")}원)`
       : null;
 
+    const giftExtra = giftMode
+      ? `선물주문 / 카드문구:${trimmedGift.slice(0, 80)}`
+      : null;
+
     if (!isSupabaseConfigured()) {
       setSubmitError(
         "주문은 DB에만 저장됩니다. .env.local에 Supabase URL/키를 설정해 주세요.",
@@ -303,7 +368,7 @@ export default function CheckoutPage() {
         zip_code: form.zipCode.trim(),
         address: form.address.trim(),
         address_detail: form.addressDetail.trim() || null,
-        delivery_memo: [deliveryMemo, paymentExtra, couponExtra]
+        delivery_memo: [giftExtra, deliveryMemo, paymentExtra, couponExtra]
           .filter(Boolean)
           .join(" / "),
         items: orderItems,
@@ -335,6 +400,9 @@ export default function CheckoutPage() {
         form.paymentMethod === "card" ? cardInstallment : undefined,
       couponCode: appliedCoupon?.code,
       discountAmount: discountAmount || undefined,
+      isGift: giftMode || undefined,
+      giftMessage: giftMode ? trimmedGift : undefined,
+      recipientName: form.recipientName.trim(),
     };
 
     sessionStorage.setItem("apple-shop-last-order", JSON.stringify(orderInfo));
@@ -372,10 +440,12 @@ export default function CheckoutPage() {
     <div className="bg-cream pb-28 pt-6 sm:pb-16 sm:pt-10">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          주문서 작성
+          {giftMode ? "선물 주문서" : "주문서 작성"}
         </h1>
         <p className="mt-2 text-sm text-muted">
-          배송지와 결제 수단을 확인한 뒤 주문을 완료해 주세요.
+          {giftMode
+            ? "받는 분 주소와 메시지 카드를 작성한 뒤 결제를 완료해 주세요."
+            : "배송지와 결제 수단을 확인한 뒤 주문을 완료해 주세요."}
         </p>
 
         <div className="mt-4 rounded-xl border border-border bg-white px-4 py-3 text-sm">
@@ -404,6 +474,37 @@ export default function CheckoutPage() {
             </p>
           )}
         </div>
+
+        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-forest-green/30 bg-white px-4 py-3">
+          <input
+            type="checkbox"
+            checked={giftMode}
+            onChange={(e) => {
+              const on = e.target.checked;
+              setGiftMode(on);
+              if (on) {
+                setSameAsOrderer(false);
+                setForm((prev) => ({
+                  ...prev,
+                  recipientName: "",
+                  recipientPhone: "",
+                }));
+              }
+              setGiftMessageError("");
+            }}
+            className="mt-1 accent-forest-green"
+          />
+          <span className="text-sm leading-relaxed text-foreground">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-forest-green">
+              <Gift className="h-4 w-4" />
+              선물 주문
+            </span>
+            <span className="mt-1 block text-muted">
+              받는 분을 따로 지정하고, 메시지 카드를 동봉합니다. 가격표·영수증은
+              넣지 않습니다.
+            </span>
+          </span>
+        </label>
 
         <form
           onSubmit={handleSubmit}
@@ -443,17 +544,27 @@ export default function CheckoutPage() {
             {/* 배송지 */}
             <section className="border border-border bg-white p-5 sm:p-6">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <h2 className="text-lg font-bold text-foreground">배송지 정보</h2>
-                <label className="inline-flex items-center gap-2 text-sm text-foreground">
-                  <input
-                    type="checkbox"
-                    checked={sameAsOrderer}
-                    onChange={(e) => setSameAsOrderer(e.target.checked)}
-                    className="accent-forest-green"
-                  />
-                  주문자 정보와 동일
-                </label>
+                <h2 className="text-lg font-bold text-foreground">
+                  {giftMode ? "선물 받는 분" : "배송지 정보"}
+                </h2>
+                {!giftMode && (
+                  <label className="inline-flex items-center gap-2 text-sm text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={sameAsOrderer}
+                      onChange={(e) => setSameAsOrderer(e.target.checked)}
+                      className="accent-forest-green"
+                    />
+                    주문자 정보와 동일
+                  </label>
+                )}
               </div>
+              {giftMode && (
+                <p className="mt-2 text-xs text-muted">
+                  선물 받는 분의 주소·연락처를 정확히 입력해 주세요. 주문자와
+                  다른 주소로 배송됩니다.
+                </p>
+              )}
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field
@@ -601,6 +712,38 @@ export default function CheckoutPage() {
                 </div>
               </div>
             </section>
+
+            {giftMode && (
+              <section className="border border-forest-green/40 bg-white p-5 sm:p-6">
+                <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
+                  <Gift className="h-5 w-5 text-forest-green" />
+                  메시지 카드
+                </h2>
+                <p className="mt-2 text-xs text-muted">
+                  박스에 동봉할 짧은 인사말을 남겨 주세요. (최대 80자)
+                </p>
+                <textarea
+                  value={giftMessage}
+                  onChange={(e) => {
+                    setGiftMessage(e.target.value.slice(0, 80));
+                    setGiftMessageError("");
+                  }}
+                  rows={3}
+                  placeholder="예: 늘 건강하세요. 청송에서 정성껏 보냅니다."
+                  className={`mt-3 w-full resize-none rounded-lg border bg-cream px-3 py-2.5 text-sm outline-none focus:border-forest-green ${
+                    giftMessageError ? "border-deep-red" : "border-border"
+                  }`}
+                />
+                <div className="mt-1 flex items-center justify-between gap-3">
+                  {giftMessageError ? (
+                    <p className="text-xs text-deep-red">{giftMessageError}</p>
+                  ) : (
+                    <span />
+                  )}
+                  <p className="text-xs text-muted">{giftMessage.length}/80</p>
+                </div>
+              </section>
+            )}
 
             {/* 결제 수단 */}
             <section
@@ -974,7 +1117,11 @@ export default function CheckoutPage() {
                 disabled={submitting}
                 className="flex h-12 min-w-[9.5rem] items-center justify-center rounded-lg bg-deep-red px-5 text-sm font-semibold text-white disabled:opacity-60"
               >
-                {submitting ? "처리 중..." : "결제하기"}
+                {submitting
+                  ? "처리 중..."
+                  : giftMode
+                    ? "선물 결제하기"
+                    : "결제하기"}
               </button>
             </div>
             {submitError && (
@@ -992,6 +1139,20 @@ export default function CheckoutPage() {
         onComplete={handleAddressComplete}
       />
     </div>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-6xl px-4 py-20 text-center text-muted sm:px-6">
+          주문 정보를 불러오는 중...
+        </div>
+      }
+    >
+      <CheckoutPageInner />
+    </Suspense>
   );
 }
 

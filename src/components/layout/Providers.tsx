@@ -1,6 +1,7 @@
 "use client";
 
 import CartDrawer from "@/components/cart/CartDrawer";
+import CartResumeBanner from "@/components/cart/CartResumeBanner";
 import { AuthProvider } from "@/contexts/AuthContext";
 
 export default function Providers({ children }: { children: React.ReactNode }) {
@@ -8,6 +9,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     <AuthProvider>
       {children}
       <CartDrawer />
+      <CartResumeBanner />
     </AuthProvider>
   );
 }

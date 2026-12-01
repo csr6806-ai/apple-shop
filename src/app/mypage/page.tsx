@@ -9,6 +9,7 @@ import { paymentLabels } from "@/data/payments";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatPhoneInput } from "@/lib/checkout-validation";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { useCartStore } from "@/store/cartStore";
 import type { OrderRow } from "@/types";
 
 type Tab = "orders" | "profile" | "password";
@@ -23,6 +24,8 @@ export default function MyPage() {
     updateProfile,
     changePassword,
   } = useAuth();
+  const reorderFromItems = useCartStore((s) => s.reorderFromItems);
+  const setAddressDraft = useCartStore((s) => s.setAddressDraft);
 
   const [tab, setTab] = useState<Tab>("orders");
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -30,6 +33,10 @@ export default function MyPage() {
   const [ordersError, setOrdersError] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [reorderMsg, setReorderMsg] = useState<{
+    id: string;
+    text: string;
+  } | null>(null);
 
   const [profileForm, setProfileForm] = useState({
     name: "",
@@ -224,7 +231,7 @@ export default function MyPage() {
               <div className="px-4 py-10 text-center">
                 <p className="text-sm text-muted">아직 주문 내역이 없습니다.</p>
                 <Link
-                  href="/#products"
+                  href="/products"
                   className="mt-4 inline-flex h-10 items-center rounded-lg bg-deep-red px-4 text-sm font-semibold text-white"
                 >
                   사과 보러가기
@@ -265,6 +272,62 @@ export default function MyPage() {
                         trackingNumber={order.tracking_number}
                       />
                     </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const result = reorderFromItems(order.items);
+                          setReorderMsg({
+                            id: order.id,
+                            text:
+                              result.added > 0
+                                ? `${result.added}개 상품을 장바구니에 담았습니다.${
+                                    result.skipped
+                                      ? ` (판매 종료 ${result.skipped}개 제외)`
+                                      : ""
+                                  }`
+                                : "담을 수 있는 상품이 없습니다.",
+                          });
+                        }}
+                        className="h-10 rounded-lg bg-deep-red px-3 text-xs font-semibold text-white"
+                      >
+                        다시 담기
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          reorderFromItems(order.items);
+                          useCartStore.getState().closeCart();
+                          setAddressDraft({
+                            ordererName: order.orderer_name,
+                            ordererPhone: order.orderer_phone,
+                            recipientName: order.recipient_name,
+                            recipientPhone: order.recipient_phone,
+                            zipCode: order.zip_code,
+                            address: order.address,
+                            addressDetail: order.address_detail || "",
+                            deliveryRequest: order.delivery_memo || undefined,
+                          });
+                          router.push("/checkout");
+                        }}
+                        className="h-10 rounded-lg border border-border px-3 text-xs font-semibold"
+                      >
+                        배송지 포함 재주문
+                      </button>
+                      {order.status === "배송완료" && (
+                        <Link
+                          href={`/products/${order.items[0]?.productId || ""}`}
+                          className="inline-flex h-10 items-center rounded-lg border border-forest-green px-3 text-xs font-semibold text-forest-green"
+                        >
+                          후기 쓰기
+                        </Link>
+                      )}
+                    </div>
+                    {reorderMsg?.id === order.id && (
+                      <p className="mt-2 text-xs text-forest-green">
+                        {reorderMsg.text}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>

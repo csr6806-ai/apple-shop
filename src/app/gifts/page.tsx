@@ -2,13 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { giftGuides } from "@/data/content";
 import { formatPrice, getProductById } from "@/data/products";
+import { useCartStore } from "@/store/cartStore";
 import type { Product } from "@/types";
 import ProductModal from "@/components/home/ProductModal";
 
 export default function GiftsPage() {
+  const router = useRouter();
+  const addItem = useCartStore((s) => s.addItem);
+  const closeCart = useCartStore((s) => s.closeCart);
   const [selected, setSelected] = useState<Product | null>(null);
 
   return (
@@ -63,11 +68,22 @@ export default function GiftsPage() {
                       상세·담기
                     </button>
                     <Link
-                      href="/#products"
+                      href={`/products/${product.id}`}
                       className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-warm-beige"
                     >
-                      전체 상품
+                      상품 상세
                     </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addItem(product, 1);
+                        closeCart();
+                        router.push("/checkout?gift=1");
+                      }}
+                      className="inline-flex h-10 items-center rounded-lg border border-forest-green px-4 text-sm font-semibold text-forest-green hover:bg-warm-beige"
+                    >
+                      선물로 주문
+                    </button>
                   </div>
                 </div>
               </article>

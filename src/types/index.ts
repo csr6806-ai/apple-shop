@@ -74,4 +74,7 @@ export interface OrderCompleteInfo {
   cardInstallment?: string;
   couponCode?: string;
   discountAmount?: number;
+  isGift?: boolean;
+  giftMessage?: string;
+  recipientName?: string;
 }

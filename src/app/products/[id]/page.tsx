@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { BRAND } from "@/data/brand";
 import { formatPrice, getProductById, products } from "@/data/products";
 import ProductPurchasePanel from "@/components/products/ProductPurchasePanel";
+import ProductReviews from "@/components/products/ProductReviews";
 import RelatedProducts from "@/components/products/RelatedProducts";
 
 interface PageProps {
@@ -126,6 +127,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
             <ProductPurchasePanel product={product} />
           </div>
         </div>
+
+        <ProductReviews productName={product.name} />
 
         <RelatedProducts products={related} />
       </div>
