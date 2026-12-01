@@ -129,14 +129,14 @@ function SignupForm() {
           <button
             type="button"
             onClick={() => void signInWithKakao()}
-            className="flex h-11 items-center justify-center rounded-lg bg-[#FEE500] text-sm font-semibold text-[#191919]"
+            className="flex h-11 items-center justify-center rounded-lg bg-[#FEE500] text-sm font-semibold text-[#191919] outline-none focus-visible:ring-2 focus-visible:ring-forest-green focus-visible:ring-offset-2"
           >
             카카오로 3초 가입
           </button>
           <button
             type="button"
             onClick={() => void signInWithNaver()}
-            className="flex h-11 items-center justify-center rounded-lg bg-[#03C75A] text-sm font-semibold text-white"
+            className="flex h-11 items-center justify-center rounded-lg bg-[#03C75A] text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-forest-green focus-visible:ring-offset-2"
           >
             네이버로 3초 가입
           </button>
@@ -231,7 +231,18 @@ function SignupForm() {
                   ))}
                 </span>
                 <span className="mt-1 block text-xs text-muted">
-                  비밀번호 강도: {scoreLabel}
+                  비밀번호 강도:{" "}
+                  <span
+                    className={
+                      score >= 3
+                        ? "font-semibold text-forest-green"
+                        : score === 2
+                          ? "font-semibold text-amber-700"
+                          : "font-semibold text-deep-red"
+                    }
+                  >
+                    {scoreLabel}
+                  </span>
                 </span>
               </span>
             )}

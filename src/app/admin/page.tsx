@@ -85,6 +85,7 @@ export default function AdminPage() {
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [reviewQuery, setReviewQuery] = useState("");
+  const [memberQuery, setMemberQuery] = useState("");
   const [faqs, setFaqs] = useState<FaqItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState("");
@@ -959,11 +960,41 @@ export default function AdminPage() {
         {tab === "members" && (
           <section className="mt-4 overflow-hidden border border-border bg-white">
             <div className="border-b border-border px-4 py-3 sm:px-5">
-              <h2 className="text-base font-bold text-foreground">회원 관리</h2>
-              <p className="mt-1 text-xs text-muted">
-                가입 회원(profiles)과 회원 주문 이력을 함께 봅니다. 비회원 주문은
-                주문 탭에서 필터하세요.
-              </p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">
+                    회원 관리
+                    <span className="ml-2 text-xs font-medium text-muted" aria-live="polite">
+                      {
+                        derivedMembers.filter((m) => {
+                          const q = memberQuery.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            m.name.toLowerCase().includes(q) ||
+                            (m.email || "").toLowerCase().includes(q) ||
+                            (m.loginId || "").toLowerCase().includes(q) ||
+                            m.phone.includes(q)
+                          );
+                        }).length
+                      }
+                      /{derivedMembers.length}명
+                    </span>
+                  </h2>
+                  <p className="mt-1 text-xs text-muted">
+                    가입 회원(profiles)과 회원 주문 이력을 함께 봅니다. 비회원 주문은
+                    주문 탭에서 필터하세요.
+                  </p>
+                </div>
+                <label className="relative block">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                  <input
+                    value={memberQuery}
+                    onChange={(e) => setMemberQuery(e.target.value)}
+                    placeholder="이름·이메일·ID·연락처"
+                    className="h-10 w-full rounded-lg border border-border bg-cream pl-9 pr-3 text-sm outline-none focus:border-forest-green sm:w-56"
+                  />
+                </label>
+              </div>
             </div>
             {loading ? (
               <p className="px-4 py-10 text-center text-sm text-muted">
@@ -976,7 +1007,18 @@ export default function AdminPage() {
               </p>
             ) : (
               <div className="divide-y divide-border">
-                {derivedMembers.map((member) => (
+                {derivedMembers
+                  .filter((member) => {
+                    const q = memberQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      member.name.toLowerCase().includes(q) ||
+                      (member.email || "").toLowerCase().includes(q) ||
+                      (member.loginId || "").toLowerCase().includes(q) ||
+                      member.phone.includes(q)
+                    );
+                  })
+                  .map((member) => (
                   <article key={member.key} className="px-4 py-4 sm:px-5">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <div>

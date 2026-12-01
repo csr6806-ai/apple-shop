@@ -36,6 +36,13 @@ function FAQInner({
   const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash || hash === "faq") return;
+    const id = hash.startsWith("faq-") ? hash.replace(/^faq-/, "") : hash;
+    setOpenId(id);
+  }, []);
+
+  useEffect(() => {
     const cat = searchParams.get("cat");
     if (isFaqCategory(cat)) setCategory(cat);
     else if (cat === null || cat === "all") setCategory("all");

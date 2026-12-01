@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { X } from "lucide-react";
+import { useRef, useState } from "react";
 import { useToastStore } from "@/store/toastStore";
 
 export default function Toast() {
@@ -9,6 +10,8 @@ export default function Toast() {
   const message = useToastStore((s) => s.message);
   const action = useToastStore((s) => s.action);
   const hide = useToastStore((s) => s.hide);
+  const startY = useRef(0);
+  const [offsetY, setOffsetY] = useState(0);
 
   if (!visible || !message) return null;
 
@@ -18,7 +21,25 @@ export default function Toast() {
       aria-live="polite"
       className="fixed inset-x-0 top-[calc(4.5rem+var(--safe-top))] z-[80] flex justify-center px-4"
     >
-      <div className="flex max-w-md items-center gap-2 rounded-full border border-border bg-white py-2 pl-4 pr-2 text-sm font-semibold text-foreground shadow-lg animate-overlay-in">
+      <div
+        className="flex max-w-md touch-pan-y items-center gap-2 rounded-full border border-border bg-white py-2 pl-4 pr-2 text-sm font-semibold text-foreground shadow-lg animate-overlay-in"
+        style={{
+          transform: `translateY(${offsetY}px)`,
+          opacity: Math.max(0.35, 1 - Math.abs(offsetY) / 80),
+        }}
+        onTouchStart={(e) => {
+          startY.current = e.touches[0].clientY;
+        }}
+        onTouchMove={(e) => {
+          const dy = e.touches[0].clientY - startY.current;
+          setOffsetY(Math.min(0, dy));
+        }}
+        onTouchEnd={() => {
+          if (offsetY < -36) hide();
+          setOffsetY(0);
+        }}
+        onTouchCancel={() => setOffsetY(0)}
+      >
         <p className="min-w-0 flex-1 truncate">{message}</p>
         {action?.href ? (
           <Link

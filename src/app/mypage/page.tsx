@@ -46,6 +46,7 @@ export default function MyPage() {
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [hiddenAddressKeys, setHiddenAddressKeys] = useState<string[]>([]);
 
   const [profileForm, setProfileForm] = useState({
     name: "",
@@ -72,6 +73,17 @@ export default function MyPage() {
       email: profile.email,
     });
   }, [profile]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("apple-shop-hidden-addresses-v1");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as string[];
+      if (Array.isArray(parsed)) setHiddenAddressKeys(parsed);
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   useEffect(() => {
     if (!profile) return;
@@ -231,8 +243,25 @@ export default function MyPage() {
         });
       }
     }
-    return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 5);
-  }, [orders]);
+    return [...map.values()]
+      .filter((a) => !hiddenAddressKeys.includes(a.key))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+  }, [orders, hiddenAddressKeys]);
+
+  const hideAddress = (key: string) => {
+    const next = [...new Set([...hiddenAddressKeys, key])];
+    setHiddenAddressKeys(next);
+    try {
+      localStorage.setItem(
+        "apple-shop-hidden-addresses-v1",
+        JSON.stringify(next),
+      );
+    } catch {
+      /* ignore */
+    }
+    setMessage("배송지를 목록에서 숨겼습니다.");
+  };
 
   return (
     <div className="bg-cream px-4 py-8 sm:py-12">
@@ -577,25 +606,36 @@ export default function MyPage() {
                         [{addr.zipCode}] {addr.address} {addr.addressDetail}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAddressDraft({
-                          ordererName: profile.name,
-                          ordererPhone: profile.phone,
-                          recipientName: addr.recipientName,
-                          recipientPhone: addr.recipientPhone,
-                          zipCode: addr.zipCode,
-                          address: addr.address,
-                          addressDetail: addr.addressDetail,
-                        });
-                        setMessage("배송지 초안을 저장했습니다. 주문서로 이동하세요.");
-                        router.push("/checkout");
-                      }}
-                      className="h-10 shrink-0 rounded-lg bg-forest-green px-3 text-xs font-semibold text-white"
-                    >
-                      이 주소로 주문
-                    </button>
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddressDraft({
+                            ordererName: profile.name,
+                            ordererPhone: profile.phone,
+                            recipientName: addr.recipientName,
+                            recipientPhone: addr.recipientPhone,
+                            zipCode: addr.zipCode,
+                            address: addr.address,
+                            addressDetail: addr.addressDetail,
+                          });
+                          setMessage(
+                            "배송지 초안을 저장했습니다. 주문서로 이동하세요.",
+                          );
+                          router.push("/checkout");
+                        }}
+                        className="h-10 rounded-lg bg-forest-green px-3 text-xs font-semibold text-white"
+                      >
+                        이 주소로 주문
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => hideAddress(addr.key)}
+                        className="h-10 rounded-lg border border-border px-3 text-xs font-semibold text-muted"
+                      >
+                        숨기기
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>

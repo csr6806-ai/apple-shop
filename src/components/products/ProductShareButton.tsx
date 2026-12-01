@@ -16,18 +16,20 @@ export default function ProductShareButton({
 
   const share = async () => {
     const url = window.location.href;
+    const shortText =
+      text.length > 90 ? `${text.slice(0, 87).trim()}…` : text;
     try {
       if (navigator.share) {
-        await navigator.share({ title, text, url });
+        await navigator.share({ title, text: shortText, url });
         return;
       }
     } catch {
       /* cancelled */
     }
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(`${title}\n${url}`);
       setCopied(true);
-      showToast("상품 링크를 복사했습니다");
+      showToast("링크를 복사했습니다");
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       showToast("링크 복사에 실패했습니다");

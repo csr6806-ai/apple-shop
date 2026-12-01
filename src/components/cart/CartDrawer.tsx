@@ -9,6 +9,7 @@ import CartSwipeRow from "@/components/cart/CartSwipeRow";
 import {
   FREE_SHIPPING_THRESHOLD,
   formatPrice,
+  products,
   SHIPPING_FEE,
 } from "@/data/products";
 import { getFreeShippingUpsells } from "@/lib/cart-upsell";
@@ -218,6 +219,44 @@ export default function CartDrawer() {
               >
                 상품 보러가기
               </Link>
+            </div>
+            <div className="border-t border-border px-4 py-3 sm:px-5">
+              <p className="text-xs font-semibold text-foreground">추천 상품</p>
+              <ul className="mt-2 grid grid-cols-2 gap-2">
+                {products
+                  .filter((p) => p.badge === "BEST" || p.badge === "추천")
+                  .slice(0, 4)
+                  .map((product) => (
+                    <li key={product.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addItem(product, 1, { keepOpen: true });
+                          showToast(`${product.name}을(를) 담았습니다`);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg border border-border bg-white p-2 text-left hover:bg-warm-beige/50"
+                      >
+                        <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded bg-warm-beige">
+                          <Image
+                            src={product.image}
+                            alt=""
+                            fill
+                            className="object-cover"
+                            sizes="40px"
+                          />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-[11px] font-semibold">
+                            {product.name}
+                          </span>
+                          <span className="text-[11px] text-deep-red">
+                            {formatPrice(product.price)}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
             </div>
             <div className="flex-1 overflow-y-auto">
               <CartAddPanel defaultOpen />

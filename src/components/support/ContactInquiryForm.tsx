@@ -289,9 +289,24 @@ export default function ContactInquiryForm() {
           placeholder="상황·주문번호·희망 조치 등을 자세히 적어 주세요."
           className="mt-2 w-full resize-y rounded-lg border border-border bg-cream px-3 py-3 text-sm outline-none focus:border-forest-green"
         />
-        <span className="mt-1 block text-right text-xs text-muted">
+        <span
+          className={`mt-1 block text-right text-xs ${
+            form.message.length >= 1800 ? "text-deep-red" : "text-muted"
+          }`}
+        >
           {form.message.length}/2000
         </span>
+        {form.message.trim() && (
+          <div className="mt-3 rounded-lg border border-dashed border-border bg-white p-3">
+            <p className="text-[11px] font-semibold tracking-wide text-forest-green">
+              미리보기
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-foreground">
+              {form.message.trim().slice(0, 160)}
+              {form.message.trim().length > 160 ? "…" : ""}
+            </p>
+          </div>
+        )}
       </label>
 
       {error && (

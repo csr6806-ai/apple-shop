@@ -14,6 +14,7 @@ import {
   SHIPPING_FEE,
 } from "@/data/products";
 import { useCartStore } from "@/store/cartStore";
+import { useCompareStore } from "@/store/compareStore";
 import { useToastStore } from "@/store/toastStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 
@@ -25,6 +26,8 @@ export default function ProductPurchasePanel({ product }: { product: Product }) 
   const showToast = useToastStore((s) => s.show);
   const toggleWish = useWishlistStore((s) => s.toggle);
   const wished = useWishlistStore((s) => s.has(product.id));
+  const toggleCompare = useCompareStore((s) => s.toggle);
+  const comparing = useCompareStore((s) => s.has(product.id));
 
   const lineTotal = product.price * quantity;
   const needsShipHint = lineTotal < FREE_SHIPPING_THRESHOLD;
@@ -183,6 +186,28 @@ export default function ProductPurchasePanel({ product }: { product: Product }) 
         >
           <Gift className="h-4 w-4" />
           선물로 주문
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const was = comparing;
+            const result = toggleCompare(product.id);
+            if (!result.ok) {
+              showToast(result.message || "비교에 실패했습니다");
+              return;
+            }
+            showToast(
+              was ? "비교함에서 제거했습니다" : "비교함에 담았습니다",
+              was ? null : { label: "비교표", href: "/compare" },
+            );
+          }}
+          className={`hidden h-10 w-full items-center justify-center rounded-lg text-sm font-semibold sm:flex ${
+            comparing
+              ? "bg-forest-green/10 text-forest-green"
+              : "border border-border text-muted hover:bg-warm-beige hover:text-foreground"
+          }`}
+        >
+          {comparing ? "비교 중 · 빼기" : "다른 상품과 비교하기"}
         </button>
       </div>
 
