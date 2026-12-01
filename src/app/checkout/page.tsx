@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   FormEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -20,6 +21,7 @@ import {
   Smartphone,
   Wallet,
 } from "lucide-react";
+import DaumPostcodeModal from "@/components/checkout/DaumPostcodeModal";
 import {
   FREE_SHIPPING_THRESHOLD,
   formatPrice,
@@ -30,7 +32,6 @@ import {
   CARD_INSTALLMENTS,
   paymentOptions,
 } from "@/data/payments";
-import { useDaumPostcode } from "@/hooks/useDaumPostcode";
 import {
   formatPhoneInput,
   scrollToFirstError,
@@ -73,7 +74,6 @@ export default function CheckoutPage() {
   const items = useCartStore((s) => s.items);
   const clearCart = useCartStore((s) => s.clearCart);
   const detailRef = useRef<HTMLInputElement>(null);
-  const { openPostcode, loading: postcodeLoading } = useDaumPostcode();
 
   const [hydrated, setHydrated] = useState(false);
   const [form, setForm] = useState<CheckoutFormData>(initialForm);
@@ -81,6 +81,7 @@ export default function CheckoutPage() {
   const [customRequest, setCustomRequest] = useState("");
   const [sameAsOrderer, setSameAsOrderer] = useState(false);
   const [addressFromSearch, setAddressFromSearch] = useState(false);
+  const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [depositorName, setDepositorName] = useState("");
   const [cardInstallment, setCardInstallment] = useState("0");
   const [agreePrivacy, setAgreePrivacy] = useState(false);
@@ -141,7 +142,11 @@ export default function CheckoutPage() {
     });
 
   const handleSearchAddress = () => {
-    openPostcode(({ zipCode, address }) => {
+    setAddressModalOpen(true);
+  };
+
+  const handleAddressComplete = useCallback(
+    ({ zipCode, address }: { zipCode: string; address: string }) => {
       setForm((prev) => ({
         ...prev,
         zipCode,
@@ -154,8 +159,13 @@ export default function CheckoutPage() {
         address: undefined,
       }));
       setTimeout(() => detailRef.current?.focus(), 100);
-    });
-  };
+    },
+    [],
+  );
+
+  const handleCloseAddressModal = useCallback(() => {
+    setAddressModalOpen(false);
+  }, []);
 
   const handleAgreeAll = (checked: boolean) => {
     setAgreeAll(checked);
@@ -403,8 +413,7 @@ export default function CheckoutPage() {
                     <button
                       type="button"
                       onClick={handleSearchAddress}
-                      disabled={postcodeLoading}
-                      className="inline-flex h-[42px] items-center gap-1.5 rounded-lg bg-forest-green px-4 text-sm font-semibold text-white transition-colors hover:bg-forest-green-light disabled:opacity-60"
+                      className="inline-flex h-[42px] items-center gap-1.5 rounded-lg bg-forest-green px-4 text-sm font-semibold text-white transition-colors hover:bg-forest-green-light"
                     >
                       <Search className="h-4 w-4" />
                       주소 검색
@@ -825,6 +834,12 @@ export default function CheckoutPage() {
           </aside>
         </form>
       </div>
+
+      <DaumPostcodeModal
+        open={addressModalOpen}
+        onClose={handleCloseAddressModal}
+        onComplete={handleAddressComplete}
+      />
     </div>
   );
 }

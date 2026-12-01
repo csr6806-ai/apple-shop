@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 export interface DaumAddressResult {
   zonecode: string;
@@ -21,8 +21,18 @@ declare global {
         width?: string | number;
         height?: string | number;
       }) => {
-        open: () => void;
-        embed: (element: HTMLElement) => void;
+        open: (options?: {
+          q?: string;
+          left?: number | string;
+          top?: number | string;
+          popupTitle?: string;
+          popupKey?: string;
+          autoClose?: boolean;
+        }) => void;
+        embed: (
+          element: HTMLElement,
+          options?: { q?: string; autoClose?: boolean },
+        ) => void;
       };
     };
   }
@@ -32,16 +42,33 @@ const SCRIPT_ID = "daum-postcode-script";
 const SCRIPT_SRC =
   "https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js";
 
-function loadDaumScript(): Promise<void> {
-  if (typeof window === "undefined") return Promise.reject();
+export function loadDaumScript(): Promise<void> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("window unavailable"));
+  }
   if (window.daum?.Postcode) return Promise.resolve();
 
   const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
   if (existing) {
     return new Promise((resolve, reject) => {
-      existing.addEventListener("load", () => resolve());
-      existing.addEventListener("error", () => reject());
-      if (window.daum?.Postcode) resolve();
+      if (window.daum?.Postcode) {
+        resolve();
+        return;
+      }
+      const onLoad = () => {
+        cleanup();
+        resolve();
+      };
+      const onError = () => {
+        cleanup();
+        reject(new Error("주소 검색 스크립트 로드 실패"));
+      };
+      const cleanup = () => {
+        existing.removeEventListener("load", onLoad);
+        existing.removeEventListener("error", onError);
+      };
+      existing.addEventListener("load", onLoad);
+      existing.addEventListener("error", onError);
     });
   }
 
@@ -52,69 +79,49 @@ function loadDaumScript(): Promise<void> {
     script.async = true;
     script.onload = () => resolve();
     script.onerror = () => reject(new Error("주소 검색 스크립트 로드 실패"));
-    document.head.appendChild(script);
+    document.body.appendChild(script);
   });
 }
 
-export function useDaumPostcode() {
-  const [ready, setReady] = useState(false);
-  const [loading, setLoading] = useState(false);
+export function parseDaumAddress(data: DaumAddressResult) {
+  const base =
+    data.userSelectedType === "R"
+      ? data.roadAddress || data.address
+      : data.jibunAddress || data.address;
+  const extra =
+    data.buildingName && data.apartment === "Y"
+      ? ` (${data.buildingName})`
+      : data.buildingName
+        ? ` ${data.buildingName}`
+        : "";
 
-  useEffect(() => {
-    let cancelled = false;
-    loadDaumScript()
-      .then(() => {
-        if (!cancelled) setReady(true);
-      })
-      .catch(() => {
-        if (!cancelled) setReady(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+  return {
+    zipCode: data.zonecode,
+    address: `${base}${extra}`.trim(),
+  };
+}
+
+export function useDaumPostcode() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const ensureReady = useCallback(async () => {
+    setError("");
+    setLoading(true);
+    try {
+      await loadDaumScript();
+      if (!window.daum?.Postcode) {
+        throw new Error("Postcode API unavailable");
+      }
+      return true;
+    } catch (e) {
+      console.error(e);
+      setError("주소 검색 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const openPostcode = useCallback(
-    (onComplete: (result: {
-      zipCode: string;
-      address: string;
-    }) => void) => {
-      if (!window.daum?.Postcode) {
-        alert("주소 검색 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
-        return;
-      }
-
-      setLoading(true);
-
-      const postcode = new window.daum.Postcode({
-        oncomplete: (data) => {
-          const base =
-            data.userSelectedType === "R"
-              ? data.roadAddress || data.address
-              : data.jibunAddress || data.address;
-          const extra =
-            data.buildingName && data.apartment === "Y"
-              ? ` (${data.buildingName})`
-              : data.buildingName
-                ? ` ${data.buildingName}`
-                : "";
-
-          onComplete({
-            zipCode: data.zonecode,
-            address: `${base}${extra}`.trim(),
-          });
-          setLoading(false);
-        },
-        onclose: () => setLoading(false),
-        width: "100%",
-        height: "100%",
-      });
-
-      // 모바일/데스크톱 모두 안정적인 팝업 방식 (국내 쇼핑몰 표준)
-      postcode.open();
-    },
-    [],
-  );
-
-  return { ready, loading, openPostcode };
+  return { loading, error, setError, ensureReady };
 }
